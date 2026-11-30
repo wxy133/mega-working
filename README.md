@@ -5,7 +5,7 @@
 <p align="center"><strong>换工具不掉进度，开新会话不背历史。</strong></p>
 <p align="center">Codex · OpenCode · Trae · Claude Code · Gemini CLI · Grok Build · 更多</p>
 <p align="center">
-  <a href="#quick-start">快速开始</a> · <a href="#compatibility">工具兼容性</a> ·
+  <a href="https://wxy133.github.io/mega-working/"><strong>在线试玩</strong></a> · <a href="#quick-start">本机运行</a> · <a href="#compatibility">工具兼容性</a> ·
   <a href="docs/acceptance.md">实测与验收</a> · <a href="CONTRIBUTING.md">参与贡献</a> · <a href="README.en.md">English</a>
 </p>
 <p align="center">
@@ -42,7 +42,7 @@ cd mega-working
 .\megaworking.cmd ui
 ```
 
-没有安装 Agent 也可以先点「演示」，试一次拖拽。macOS / Linux 可用 `python3 handoff.py ui` 体验星图和复制流程。
+先试[在线星图](https://wxy133.github.io/mega-working/)，不用安装 Python 或 Agent。在线版只用演示会话；交接本机项目需要运行本机版。macOS / Linux 可用 `python3 handoff.py ui` 体验星图和复制流程。
 
 1. 点击 Codex、OpenCode 或 Claude Code，在星图右缘选择本机会话。卡片使用来源工具记录的工作目录，不必先打开项目或填 Git 地址。
 2. 把卡片拖到目标 Agent，或点击卡片箭头打开预览。核对识别的目录、简短任务线索和载荷大小。来源和目标可以相同。

@@ -20,7 +20,8 @@
     ],
   };
   const sampleSkill = `---\nname: verify-checkpoint-tests\ndescription: 验证交接包变更时运行已有测试并报告结果。\n---\n\n1. 从当前工作目录找到交接包测试。\n2. 运行相关用例，记录成功、失败或阻塞。\n3. 只报告真实结果，不把未运行的检查标为通过。`;
-  const mode = preference('galaxy-mode') === 'demo' ? 'demo' : 'local';
+  const hostedDemo = location.protocol !== 'http:' || location.hostname !== '127.0.0.1' || location.pathname !== '/';
+  const mode = hostedDemo || preference('galaxy-mode') === 'demo' ? 'demo' : 'local';
   const graph = { mode, found: null, scanning: false, sessions: new Map(),
     fault: false, drawer: mode === 'demo' ? 'codex' : null, selected: null, drag: null, review: null, ignoreClick: false };
   const svgNS = 'http://www.w3.org/2000/svg';
@@ -52,7 +53,7 @@
     const icon = document.createElementNS(svgNS, 'svg');
     const use = document.createElementNS(svgNS, 'use');
     icon.setAttribute('aria-hidden', 'true');
-    use.setAttribute('href', `/icons.svg#${id}`);
+    use.setAttribute('href', `./icons.svg#${id}`);
     icon.append(use);
     return icon;
   }
@@ -65,7 +66,7 @@
       const image = new Image();
       image.alt = '';
       image.draggable = false;
-      image.src = `/agent-${id}.png`;
+      image.src = `./agent-${id}.png`;
       tile.append(image);
     } else {
       tile.dataset.generic = '';
@@ -204,7 +205,7 @@
     $('galaxy-refresh').hidden = isDemo;
     $('galaxy-refresh').disabled = graph.scanning;
     $('map-mode').dataset.mode = graph.mode;
-    $('map-mode').replaceChildren(node('i'), document.createTextNode(isDemo ? '演示数据' : '本机探测'));
+    $('map-mode').replaceChildren(node('i'), document.createTextNode(hostedDemo ? '在线演示' : isDemo ? '演示数据' : '本机探测'));
     set('map-count', isDemo ? `${count} 个演示节点` : graph.scanning ? '正在检测工具' : graph.fault ? '检测失败' : `${count} 个已检测工具`);
     drawNodes();
     renderDrawer();
@@ -229,7 +230,7 @@
   }
 
   async function discover() {
-    if (graph.scanning) return;
+    if (hostedDemo || graph.scanning) return;
     if (graph.drag) endDrag(null);
     graph.scanning = true;
     graph.fault = false;
@@ -255,7 +256,7 @@
   }
 
   function chooseMode(mode) {
-    if (graph.mode === mode) return;
+    if (hostedDemo || graph.mode === mode) return;
     if (graph.drag) endDrag(null);
     graph.mode = mode;
     graph.drawer = mode === 'demo' ? 'codex' : null;
@@ -653,6 +654,8 @@
     if (graph.drag) endDrag(null);
     else if (!document.querySelector('dialog[open]') && graph.drawer) closeDrawer();
   });
+  $('demo-install').hidden = !hostedDemo;
+  $('galaxy-tools').hidden = hostedDemo;
   render();
   if (graph.mode === 'local') discover();
 })();

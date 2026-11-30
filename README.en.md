@@ -4,7 +4,7 @@
 
 ![Drag a demo session from Codex to OpenCode and confirm the handoff](assets/galaxy-demo.gif)
 
-[简体中文](README.md) · [Contribute](CONTRIBUTING.md) · [Benchmark notes](docs/acceptance.md)
+[Try the live demo](https://wxy133.github.io/mega-working/) · [简体中文](README.md) · [Contribute](CONTRIBUTING.md) · [Benchmark notes](docs/acceptance.md)
 
 ## Try it
 

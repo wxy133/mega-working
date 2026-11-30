@@ -1,0 +1,44 @@
+name: Online demo
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'web/**'
+      - 'assets/handoff-icon.svg'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Package only the public demo assets
+        run: |
+          mkdir -p pages
+          cp web/index.html web/app.css web/galaxy.css web/app.js web/galaxy.js web/icons.svg pages/
+          cp web/agent-codex.png web/agent-trae.png web/LICENSE-lucide.txt pages/
+          cp assets/handoff-icon.svg pages/icon.svg
+      - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4
+        with:
+          path: pages
+      - uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
+        id: deployment
