@@ -14,6 +14,7 @@ from typing import NamedTuple
 import agent_tools
 import captures
 import handoff as h
+import opencode_v2
 import routines
 
 
@@ -197,6 +198,15 @@ def list_sessions(agent):
             if len(cards) == LIST_LIMIT:
                 break
         return {'supported': True, 'sessions': cards}
+    if agent == 'opencode' and opencode_v2.configured():
+        client = opencode_v2.connect()
+        cards = []
+        for item in client.sessions(SCAN_LIMIT):
+            if (row := opencode_v2.row(item)) and (card := session_card(agent, row)):
+                cards.append(card)
+                if len(cards) == LIST_LIMIT:
+                    break
+        return {'supported': True, 'sessions': cards, 'backend': 'opencode-v2'}
     path = database(agent)
     if not path or not path.is_file():
         return {'supported': True, 'sessions': []}
@@ -452,6 +462,53 @@ def opencode_repeats(db, session_id):
     return repeat_counts(turns())
 
 
+def v2_opencode_text_only(message):
+    return not any(message.get(key) for key in ('files', 'agents', 'skills'))
+
+
+def v2_opencode_messages(messages):
+    for message in messages:
+        role = message.get('type')
+        if role == 'compaction':
+            break
+        if role == 'user':
+            raw = message.get('text')
+            yield user_role(raw) if v2_opencode_text_only(message) else 'user', safe_text(raw, 950)
+        elif role == 'assistant' and not message.get('error'):
+            content = message.get('content')
+            if isinstance(content, list):
+                raw = ' '.join(block['text'][:2200] for block in content[:30] if isinstance(block, dict)
+                               and block.get('type') == 'text' and isinstance(block.get('text'), str))
+                yield 'assistant', safe_text(raw, 825)
+
+
+def v2_opencode_context(session_id, with_skills):
+    if not opencode_v2.SESSION_ID.fullmatch(session_id):
+        raise h.HandoffError('The selected OpenCode V2 session ID is invalid.')
+    client = opencode_v2.connect()
+    row = opencode_v2.row(client.session(session_id))
+    card = session_card('opencode', row) if row and row['id'] == session_id else None
+    if not card:
+        raise h.HandoffError('会话或原工作目录已不可用。')
+    messages = []
+    seen = set()
+    for message in client.messages(session_id):
+        if not isinstance(message, dict) or not isinstance(mid := message.get('id'), str) or mid in seen:
+            continue
+        if message.get('type') == 'location-switched':
+            break
+        seen.add(mid)
+        messages.append(message)
+    if opencode_v2.row(client.session(session_id)) != row:
+        raise h.HandoffError('OpenCode V2 session changed while reading. Refresh and try again.')
+    repeats = Counter()
+    if with_skills:
+        repeats = repeat_counts((message['id'], routines.identify(message.get('text'))
+                                  if v2_opencode_text_only(message) else None)
+                                 for message in messages if message.get('type') == 'user')
+    return card, choose_excerpt(v2_opencode_messages(messages)), repeats
+
+
 def git_details(directory):
     try:
         root = h.workspace(directory)
@@ -475,6 +532,8 @@ def prepare(agent, session_id, with_skills=False):
         return prepare_capture(session_id, with_skills)
     if agent == 'claude':
         card, excerpt, repeat = claude_context(session_id, with_skills)
+    elif agent == 'opencode' and opencode_v2.configured():
+        card, excerpt, repeat = v2_opencode_context(session_id, with_skills)
     else:
         card, excerpt, repeat = sqlite_context(agent, session_id, with_skills)
     if not excerpt.request and not excerpt.report:

@@ -14,7 +14,7 @@ import sys
 import tempfile
 
 
-VERSION = "0.3.1"
+VERSION = "0.3.2"
 TARGETS = ("codex", "opencode")
 SOURCES = (*TARGETS, "trae", "manual")
 PROMPT_LIMIT = 6000

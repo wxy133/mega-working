@@ -177,16 +177,18 @@
   async function loadSessions(source, refresh = false) {
     const previous = graph.sessions.get(source);
     if (previous?.loading || (!refresh && previous && !previous.error && Date.now() - previous.at < 5000)) return;
-    const state = { items: previous?.items || [], loading: true, error: '', at: 0 };
+    const state = { items: previous?.items || [], backend: previous?.backend, loading: true, error: '', at: 0 };
     graph.sessions.set(source, state);
     const update = () => { if (graph.mode === 'local' && graph.drawer === source && !graph.drag) renderDrawer(); };
     update();
     try {
       const result = await api('sessions', { agent: source });
       state.items = result.sessions;
+      state.backend = result.backend;
       state.supported = result.supported;
       state.at = Date.now();
     } catch (error) {
+      state.items = [];
       state.error = error.message;
     } finally {
       state.loading = false;
@@ -205,7 +207,8 @@
     const adapter = graph.sessions.get(source);
     $('drawer-icon').replaceChildren(mark(source));
     set('drawer-title', nameOf(source));
-    set('drawer-subtitle', isDemo ? copy('演示会话', 'Sample sessions') : captured ? '手动导入的检查点' : '本机会话');
+    const localSessions = adapter?.backend === 'opencode-v2' ? 'OpenCode V2 · 本机会话' : '本机会话';
+    set('drawer-subtitle', isDemo ? copy('演示会话', 'Sample sessions') : captured ? '手动导入的检查点' : localSessions);
     set('drawer-label', captured ? '检查点' : copy('会话', 'Sessions'));
     set('drawer-count', String(items.length).padStart(2, '0'));
     if (!items.length) {

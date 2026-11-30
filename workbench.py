@@ -13,6 +13,7 @@ import webbrowser
 import agent_sessions
 import agent_tools
 import handoff as h
+import opencode_v2
 import routines
 
 
@@ -33,6 +34,8 @@ def discover_agents(probes=None):
     if probes is None:
         probes = {key: agent_tools.probe(key) for key, tool in agent_tools.TOOLS.items() if tool.command}
     agents = {key: detected for key, (detected, _) in probes.items()}
+    if opencode_v2.configured():
+        agents['opencode'] = True
     agents["trae"] = False
     if os.name != "nt":
         return agents
@@ -79,6 +82,8 @@ def launch(root, state, target):
 
 
 def launch_session(preview, target):
+    if target == 'opencode' and opencode_v2.configured():
+        raise h.HandoffError('请复制交接包，在已连接 V2 服务的 OpenCode 中新建会话。')
     if os.name != "nt":
         raise h.HandoffError("此系统请复制交接包，在目标工具的新会话中提交。")
     args = agent_tools.launch_args(target, preview["packet"])
@@ -178,6 +183,8 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/api/boot":
             probes = {key: agent_tools.probe(key) for key, tool in agent_tools.TOOLS.items() if tool.command}
             states = {key: agent_tools.launcher_state(key, *probes.get(key, (False, None))) for key in agent_tools.TOOLS}
+            if opencode_v2.configured():
+                states['opencode'] = 'copy-only'
             launchers = {key: state == "ready" for key, state in states.items()}
             return self.send_json({"cwd": str(Path.cwd()), "limit": h.PROMPT_LIMIT, "launchers": launchers,
                                    "launcherStates": states, "agents": discover_agents(probes),
@@ -223,6 +230,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def serve(port, no_browser=False):
+    opencode_v2.isolate_password()
     with ThreadingHTTPServer(("127.0.0.1", port), Handler) as server:
         url = f"http://127.0.0.1:{server.server_port}/"
         h.emit(url)

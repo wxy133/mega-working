@@ -33,6 +33,18 @@ python scripts/check_cross_agent.py C:\path\to\codex.exe C:\path\to\opencode.exe
 python scripts/check_opencode_handoff.py C:\path\to\opencode.exe
 ```
 
+<a id="opencode-v2-round-trip"></a>
+
+## OpenCode V2 会话接手
+
+2026-11-30 在 Windows x64 用官方 **OpenCode `2.4.3`**、本机 Ollama `qwen2.5:7b` 实测。脚本启动独立的、密码保护的回环服务，在临时目录创建合成源会话。megaworking 从 V2 API 读取会话，第 2 条独立 `Run tests` 后没有 Skill 草稿，第 3 条才有，预览不写文件，也不把 Skill 或重复请求加入交接包。随后只用短包在同一目录创建新的 `opencode run` 会话，并检查是否恢复最近「Continue」之前的任务。
+
+结果：**652 UTF-8 字节，命中 2/2 个预设事实**（重复 ID `A17`、禁止编辑）。接收端最后一步报告：363 输入 token、3 缓存读取 token、20 输出 token。只测了一个合成任务，不代表平均成本或实际项目命中率。覆盖 V2 的 CLI 接收，不覆盖 Windows 交互式终端或云端账号。
+
+```powershell
+python scripts/check_opencode_v2.py C:\path\to\opencode.exe
+```
+
 ## 只有「继续」时的对照
 
 `--compare-follow-up` 在同一个合成源会话中先提出「检查重复 ID A17，禁止修改文件」，随后只说 `Continue`。来源 Agent 被固定为只回复 `PENDING`，标题不包含任务事实。两个新的 `opencode run` 会话分别收到原始交接包和去掉「此前任务线索」的同一份交接包。检查新会话能否恢复重复 ID 和禁止编辑这两个预设事实；工具权限全关，不执行任务。

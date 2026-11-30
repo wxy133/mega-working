@@ -15,7 +15,7 @@ RUNTIME_URL = f'https://www.python.org/ftp/python/{PYTHON}/python-{PYTHON}-embed
 RUNTIME_SHA256 = '9e35319bffedab8b36ad44d8f377cb4f1733bcec257a0b6d04d94f01486ddb38'
 FILES = (
     'LICENSE', 'THIRD_PARTY_NOTICES.md', 'megaworking.cmd',
-    'agent_sessions.py', 'agent_tools.py', 'captures.py', 'handoff.py', 'routines.py', 'workbench.py',
+    'agent_sessions.py', 'agent_tools.py', 'captures.py', 'handoff.py', 'opencode_v2.py', 'routines.py', 'workbench.py',
     'assets/handoff-icon.svg',
     'web/LICENSE-lucide.txt', 'web/agent-codex.png', 'web/agent-trae.png', 'web/app.css', 'web/app.js',
     'web/galaxy.css', 'web/galaxy.js', 'web/icons.svg', 'web/index.html',

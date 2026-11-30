@@ -36,7 +36,7 @@
 
 ## 快速开始
 
-**Windows x64：** [下载便携 ZIP](https://github.com/wxy133/mega-working/releases/download/v0.3.1/megaworking-windows-x64.zip)，解压后双击 `megaworking.cmd`。星图在浏览器打开，关闭命令窗口即可停止。不需要安装 Python 或 Git；接收交接的 Agent CLI 仍需自行安装和登录。[发行说明与校验值](https://github.com/wxy133/mega-working/releases/tag/v0.3.1)。
+**Windows x64：** [下载便携 ZIP](https://github.com/wxy133/mega-working/releases/download/v0.3.2/megaworking-windows-x64.zip)，解压后双击 `megaworking.cmd`。星图在浏览器打开，关闭命令窗口即可停止。不需要安装 Python 或 Git；接收交接的 Agent CLI 仍需自行安装和登录。[发行说明与校验值](https://github.com/wxy133/mega-working/releases/tag/v0.3.2)。
 
 从源码运行需要 **Python 3.10+**，不需要装 Python 包或提供 API 密钥。以下用 Git 获取源码，也可以在 GitHub 下载源码 ZIP。Git 可用时会补充项目信息；只有独立的 Git 检查点 CLI 把 Git 作为必需项。
 
@@ -64,7 +64,8 @@ cd mega-working
 
 | 工具 | 读取本机会话 | 接收方式 |
 | --- | --- | --- |
-| Codex CLI、OpenCode、Claude Code | 支持 | 在原目录启动交互式新会话，并传入短交接包 |
+| Codex CLI、Claude Code、OpenCode V1 | 支持 | 在原目录启动交互式新会话，并传入短交接包 |
+| OpenCode V2 | [可选本机服务连接](docs/opencode-v2.md#setup) | 可复制到新会话；已验证 V2 CLI 接收，未验证交互界面自动接入指定服务 |
 | Gemini CLI、Antigravity CLI、Cursor CLI、独立 GitHub Copilot CLI | 未接入 | 在原目录启动交互式新会话，并传入短交接包 |
 | Grok Build | 未接入 | 在原目录启动 CLI，同时复制交接包，手动粘贴 |
 | Trae | [手动导入的检查点](docs/workflows.md#trae-capture)，不读取 Trae 历史 | 只复制交接包 |
