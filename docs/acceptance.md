@@ -1,5 +1,19 @@
 # 交接验收
 
+<a id="opencode-cli-round-trip"></a>
+
+## OpenCode CLI 合成会话接手
+
+2026-11-30 在 Windows x64 上用真实的 **OpenCode `1.19.6`** 和本机 Ollama `qwen2.5:7b` 测试。脚本在临时目录创建并继续一个会话，发出三条独立的 `Run tests` 请求，关闭 Agent 的工具权限。megaworking 从 OpenCode 的本机 SQLite 读取该会话和原目录；第 2 条请求后不出现 Skill 草稿，第 3 条才出现；预览既不写入 Skill，也不把它放进交接包。
+
+随后脚本把原样交接包通过标准输入提交给另一个真实的 `opencode run` 新会话，确认会话 ID 不同，并恢复了最近请求。该次交接包 **600 UTF-8 字节**（临时路径长度会影响大小）；最后一步 OpenCode 报告 281 个输入 token、3 个缓存读取 token、7 个输出 token。这是一例合成验收，不代表真实项目命中率或平均 token 消耗；验证了 Windows 启动参数，没有自动操作交互式 TUI，也没有测试 OpenCode V2 或云端账号。
+
+复跑需要 OpenCode CLI 和本机 Ollama 的 `qwen2.5:7b`，无需使用自己的对话或登录云模型。首次启动 OpenCode 可能为提供方加载依赖。
+
+```powershell
+python scripts/check_opencode_handoff.py C:\path\to\opencode.exe
+```
+
 ## 本机记录
 
 采集于 2026-11-27。OpenCode `1.14.21`，Ollama `qwen2.5:7b`。每一列都通过真实 OpenCode CLI 创建独立的新会话，每个场景各跑一次。所有模型工具权限关闭。

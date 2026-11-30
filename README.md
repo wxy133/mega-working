@@ -70,7 +70,7 @@ cd mega-working
 
 Google 在 2026 年 6 月 18 日将 Gemini CLI 的免费和 Google One 用户迁至 [Antigravity CLI](https://antigravity.google/docs/getting-started?tab=cli)，两者在目录里分开列出。VS Code 内的 Copilot 不等同于独立 GitHub Copilot CLI。新增适配器用测试数据验证，尚未在已登录的对应工具里验证模型接手结果。
 
-会话列表仅读取本地索引或会话文件开头；预览才从选中会话提取少量近期任务线索，不复制历史、不写入 Agent 存储，也不调用额外的模型。Git 信息能取到时才加入交接包，不是前置条件。无法确认原目录的会话不生成交接包。真实配额尚未接入。对照数据见 [验收说明](docs/acceptance.md)。
+会话列表仅读取本地索引或会话文件开头；预览才从选中会话提取少量近期任务线索，不复制历史、不写入 Agent 存储，也不调用额外的模型。Git 信息能取到时才加入交接包，不是前置条件。无法确认原目录的会话不生成交接包。真实配额尚未接入。可复跑 [OpenCode 1.19.6 合成会话接手](docs/acceptance.md#opencode-cli-round-trip) 或阅读 [短包与长输入对照](docs/acceptance.md#本机记录)。
 
 ## 交接时沉淀 Skill
 

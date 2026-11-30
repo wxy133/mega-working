@@ -30,6 +30,8 @@ Open **Demo (演示)** to try a handoff without installing an agent. In **Local 
 
 Automatic launch is currently Windows-only. Run `python3 handoff.py ui` on macOS or Linux for the demo and copy workflow. The newer CLI integrations were verified against fixtures and argument contracts, not signed-in end-to-end model runs.
 
+The [reproducible OpenCode 1.19.6 check](docs/acceptance.md#opencode-cli-round-trip) reads a synthetic session from real OpenCode storage, verifies the three-request Skill threshold, and passes the packet to a fresh `opencode run` session backed by local Ollama. That checks the CLI, not interactive TUI behavior or OpenCode V2.
+
 The target picker distinguishes a missing CLI, an incompatible launcher, and a platform that requires manual launch. Install from the official docs and rescan, or copy the packet. If launching fails, the preview stays open so you can copy the same packet without redragging the session.
 
 **Trae to Codex or OpenCode:** copy a small JSON checkpoint with `goal` and `next`, then run `megaworking.cmd capture trae --clipboard` from Trae's project terminal on Windows. Use the command's full path if it is not on your PATH. Open the Trae node and drag the new card. The directory comes from the terminal, not from Git or the JSON. [Example and data retention](docs/workflows.md#trae-capture).
