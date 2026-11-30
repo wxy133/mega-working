@@ -36,7 +36,7 @@
 
 ## 快速开始
 
-**Windows x64：** [下载便携 ZIP](https://github.com/wxy133/mega-working/releases/download/v0.3.3/megaworking-windows-x64.zip)，解压后双击 `megaworking.cmd`。星图在浏览器打开，关闭命令窗口即可停止。不需要安装 Python 或 Git；接收交接的 Agent CLI 仍需自行安装和登录。[发行说明与校验值](https://github.com/wxy133/mega-working/releases/tag/v0.3.3)。
+**Windows x64：** 在 [GitHub Releases](https://github.com/wxy133/mega-working/releases) 下载 `megaworking-windows-x64.zip`，解压后双击 `megaworking.cmd`。关闭命令窗口即可停止。不需要安装 Python 或 Git；接收交接的 Agent CLI 仍需自行安装和登录。OpenCode V2 一键启动需要 v0.3.3 或当前源码，v0.3.2 向 V2 交接仍需复制。
 
 从源码运行需要 **Python 3.10+**，不需要装 Python 包或提供 API 密钥。以下用 Git 获取源码，也可以在 GitHub 下载源码 ZIP。Git 可用时会补充项目信息；只有独立的 Git 检查点 CLI 把 Git 作为必需项。
 

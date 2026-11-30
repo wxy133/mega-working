@@ -10,7 +10,7 @@
 
 ## Try it
 
-**Windows x64:** [Download the portable ZIP](https://github.com/wxy133/mega-working/releases/download/v0.3.3/megaworking-windows-x64.zip), extract it, and double-click `megaworking.cmd`. The map opens in your browser; close the command window to stop it. No separate Python or Git install is needed for the map. Install and sign into your target agent separately. [Release notes and checksum](https://github.com/wxy133/mega-working/releases/tag/v0.3.3).
+**Windows x64:** Download `megaworking-windows-x64.zip` from [GitHub Releases](https://github.com/wxy133/mega-working/releases), extract it, and double-click `megaworking.cmd`. Close the command window to stop the map. No separate Python or Git install is needed; install and sign into your target agent separately. Interactive OpenCode V2 launch requires v0.3.3 or the current source; v0.3.2 uses copy for V2 targets.
 
 To run from source, use Python 3.10+ and either clone or download the source. No Python packages or API keys are needed. Git enriches the handoff when present and is required by the separate Git checkpoint CLI.
 
