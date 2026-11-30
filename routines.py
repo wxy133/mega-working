@@ -159,6 +159,30 @@ def skill_path(root, key):
     return inside(root, ".agents", "skills", skill_name(key), "SKILL.md")
 
 
+def drafts(root, counts):
+    rows = []
+    for key, count in counts.most_common():
+        if count < THRESHOLD:
+            break
+        try:
+            state = "existing" if skill_path(root, key).exists() else "draft"
+        except (OSError, RuntimeError, h.HandoffError):
+            state = "blocked"
+        rows.append({"key": key, "title": RECIPES[key][0], "count": count, "state": state,
+                     "path": f".agents/skills/{skill_name(key)}/SKILL.md", "text": skill_content(key)})
+    return {"threshold": THRESHOLD, "best": max(counts.values(), default=0), "items": rows}
+
+
+def save_draft(root, key):
+    try:
+        write_new(skill_path(root, key), skill_content(key))
+    except FileExistsError:
+        return "existing"
+    except (OSError, RuntimeError) as exc:
+        raise h.HandoffError("无法在原项目保存 Skill。交接仍可继续。") from exc
+    return "saved"
+
+
 def observe(root, tool, event, prompt):
     key = identify(prompt)
     if key is None or tool not in TOOLS or not isinstance(event, str) or not 1 <= len(event) <= 400:

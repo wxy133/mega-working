@@ -1,5 +1,6 @@
 """Read-only, bounded adapters for local agent session stores."""
 
+from collections import Counter
 from contextlib import closing
 import hashlib
 import heapq
@@ -11,12 +12,14 @@ import sqlite3
 
 import agent_tools
 import handoff as h
+import routines
 
 
 ADAPTERS = ('codex', 'opencode', 'claude')
 LIST_LIMIT = 20
 SCAN_LIMIT = 80
 TAIL_LIMIT = 1024 * 1024
+ROUTINE_WINDOW = 30
 CLAUDE_HEAD = 64 * 1024
 CLAUDE_ID = re.compile(r'[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}')
 SECRET = re.compile(
@@ -153,9 +156,9 @@ def recent_lines(path):
     with path.open('rb') as stream:
         end = stream.seek(0, os.SEEK_END)
         start = stream.seek(max(0, end - TAIL_LIMIT))
-        if start:
-            stream.readline(TAIL_LIMIT)
         data = stream.read(TAIL_LIMIT)
+    if start:
+        data = data.partition(b'\n')[2]
     return entries(reversed(data.split(b'\n')))
 
 
@@ -219,7 +222,7 @@ def claude_card(path, updated):
     return None
 
 
-def claude_context(session_id):
+def claude_context(session_id, with_skills=False):
     if not CLAUDE_ID.fullmatch(session_id):
         raise h.HandoffError('请选择可交接的 Claude Code 会话。')
     candidates = claude_files(session_id)
@@ -230,28 +233,88 @@ def claude_context(session_id):
     card = claude_card(path, updated)
     if not card:
         raise h.HandoffError('无法确认 Claude Code 会话的原工作目录。')
+    lines = recent_lines(path)
+    repeat = Counter()
+    directory = Path(card['directory'])
+    if with_skills:
+        lines = list(lines)
+        repeat = claude_repeats(lines, session_id, directory)
     report = ''
-    for entry in recent_lines(path):
+    for entry in lines:
         if entry.get('type') == 'system' and entry.get('subtype') == 'compact_boundary':
             break
         role = claude_role(entry, session_id)
         if not role or not (text := claude_text(entry, 950 if role == 'user' else 825)):
             continue
-        if valid_directory(entry.get('cwd')) != Path(card['directory']):
+        if valid_directory(entry.get('cwd')) != directory:
             raise h.HandoffError('Claude Code 会话的工作目录不一致，未生成交接包。')
         if role == 'user':
-            return card, text, report
+            return card, text, report, repeat
         if not report:
             report = text
-    return card, '', report
+    return card, '', report, repeat
 
 
-def codex_messages(row):
+def plain_text(content, kind):
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list) and len(content) == 1 and isinstance(block := content[0], dict) and block.get('type') == kind:
+        return block.get('text')
+    return None
+
+
+def repeat_counts(turns):
+    seen = set()
+    counts = Counter()
+    for turn, key in turns:
+        if not isinstance(turn, str) or not turn or turn in seen:
+            continue
+        seen.add(turn)
+        if key:
+            counts[key] += 1
+        if len(seen) == ROUTINE_WINDOW:
+            break
+    return counts
+
+
+def claude_repeats(lines, session_id, directory):
+    def turns():
+        for entry in lines:
+            if entry.get('type') == 'system' and entry.get('subtype') == 'compact_boundary':
+                break
+            if claude_role(entry, session_id) == 'user':
+                key = routines.identify(plain_text(entry['message'].get('content'), 'text'))
+                yield entry.get('uuid'), key if key and valid_directory(entry.get('cwd')) == directory else None
+    return repeat_counts(turns())
+
+
+def codex_repeats(lines, directory):
+    def turns():
+        evidence = set()
+        for entry in lines:
+            kind, payload = entry.get('type'), entry.get('payload')
+            if kind == 'compacted':
+                break
+            if not isinstance(payload, dict):
+                continue
+            if kind == 'turn_context':
+                # Codex may serialize the same user prompt as both an event and a response item.
+                key = next(iter(evidence)) if len(evidence) == 1 else None
+                yield payload.get('turn_id'), key if key and valid_directory(payload.get('cwd')) == directory else None
+                evidence.clear()
+            elif kind == 'event_msg' and payload.get('type') in ('task_started', 'task_complete'):
+                evidence.clear()
+            elif kind == 'event_msg' and payload.get('type') == 'user_message':
+                text = None if payload.get('images') or payload.get('local_images') or payload.get('text_elements') else payload.get('message')
+                evidence.add(routines.identify(text))
+            elif kind == 'response_item' and payload.get('type') == 'message' and payload.get('role') == 'user':
+                evidence.add(routines.identify(plain_text(payload.get('content'), 'input_text')))
+    return repeat_counts(turns())
+
+
+def codex_messages(lines):
     final = ''
-    path = rollout_path(row['rollout_path'])
-    if not path:
-        return '', ''
-    for entry in recent_lines(path):
+    for entry in lines:
         payload = entry.get('payload')
         if not isinstance(payload, dict):
             continue
@@ -295,49 +358,83 @@ def opencode_messages(db, session_id):
     return '', final
 
 
+def opencode_repeats(db, session_id):
+    def turns():
+        rows = db.execute("SELECT id FROM message WHERE session_id = ? AND json_extract(data, '$.role') = 'user' "
+                          "ORDER BY time_created DESC, id DESC LIMIT ?", (session_id, ROUTINE_WINDOW))
+        for (message_id,) in rows:
+            parts = db.execute("SELECT json_extract(data, '$.type'), substr(json_extract(data, '$.text'), 1, 181) "
+                               "FROM part WHERE session_id = ? AND message_id = ? "
+                               "AND coalesce(json_extract(data, '$.synthetic'), 0) = 0 LIMIT 2",
+                               (session_id, message_id)).fetchall()
+            key = routines.identify(parts[0][1]) if len(parts) == 1 and parts[0][0] == 'text' else None
+            yield message_id, key
+    return repeat_counts(turns())
+
+
 def git_details(directory):
     try:
         root = h.workspace(directory)
+    except h.HandoffError:
+        return directory, None, []
+    try:
         current = h.snapshot(root)
     except h.HandoffError:
-        return None, []
+        return root, None, []
     try:
         pins = h.load(h.location(root))['pins']
     except (h.HandoffError, OSError):
         pins = []
-    return {key: current[key] for key in ('branch', 'head', 'changes', 'sample')}, pins
+    return root, {key: current[key] for key in ('branch', 'head', 'changes', 'sample')}, pins
 
 
-def prepare(agent, session_id):
+def prepare(agent, session_id, with_skills=False):
     if agent not in ADAPTERS or not isinstance(session_id, str) or not 1 <= len(session_id) <= 128:
         raise h.HandoffError('请选择可交接的本机会话。')
     if agent == 'claude':
-        card, request, report = claude_context(session_id)
+        card, request, report, repeat = claude_context(session_id, with_skills)
     else:
-        card, request, report = sqlite_context(agent, session_id)
+        card, request, report, repeat = sqlite_context(agent, session_id, with_skills)
     if not request and not report:
         raise h.HandoffError('未找到可用的近期任务线索。')
-    return preview_packet(agent, card, request, report)
+    root, git, pins = git_details(Path(card['directory']))
+    preview = preview_packet(agent, card, request, report, git, pins)
+    if with_skills:
+        preview['skills'] = {**routines.drafts(root, repeat), 'directory': str(root)}
+    return preview
 
 
-def sqlite_context(agent, session_id):
+def sqlite_context(agent, session_id, with_skills=False):
     path = database(agent)
     if not path or not path.is_file():
         raise h.HandoffError('找不到本机会话存储。')
     try:
         with closing(connection(path)) as db:
+            db.execute('BEGIN')
             rows = session_rows(db, agent, session_id)
             card = session_card(agent, rows[0]) if rows else None
             if not card:
                 raise h.HandoffError('会话或原工作目录已不可用。')
-            request, report = codex_messages(rows[0]) if agent == 'codex' else opencode_messages(db, session_id)
+            repeat = Counter()
+            if agent == 'codex':
+                rollout = rollout_path(rows[0]['rollout_path'])
+                if rollout is None:
+                    raise h.HandoffError('会话记录已不可用。')
+                lines = recent_lines(rollout)
+                if with_skills:
+                    lines = list(lines)
+                    repeat = codex_repeats(lines, Path(card['directory']))
+                request, report = codex_messages(lines)
+            else:
+                request, report = opencode_messages(db, session_id)
+                if with_skills:
+                    repeat = opencode_repeats(db, session_id)
     except sqlite3.Error as exc:
         raise h.HandoffError('本机会话存储暂时无法读取。') from exc
-    return card, request, report
+    return card, request, report, repeat
 
 
-def preview_packet(agent, card, request, report):
-    git, pins = git_details(Path(card['directory']))
+def preview_packet(agent, card, request, report, git, pins):
     notes = {'source': agent, 'directory': card['directory'], 'session_title': card['title'],
              'recent_user_request': request, 'source_agent_report_unverified': report,
              'git_now': git, 'workspace_constraints': pins}

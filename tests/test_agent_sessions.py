@@ -9,6 +9,7 @@ from unittest.mock import patch
 
 import agent_sessions as sessions
 import handoff as h
+import routines
 import workbench
 
 
@@ -70,6 +71,25 @@ class AgentSessionTests(unittest.TestCase):
         with self.assertRaises(h.HandoffError):
             sessions.prepare('claude', session_id)
 
+    def test_claude_repeats_exclude_replay_compaction_and_subagent(self):
+        session_id, path = self.claude_store()
+
+        def event(uid, prompt, **extra):
+            return {'type': 'user', 'uuid': uid, 'sessionId': session_id, 'cwd': str(self.project),
+                    'message': {'role': 'user', 'content': prompt}, **extra}
+
+        records = [event('a', 'Run tests'), {'type': 'system', 'subtype': 'compact_boundary'},
+                   event('b', 'Run tests'), event('c', [{'type': 'text', 'text': 'Please run the test suite'}]),
+                   event('c', 'Run tests'), event('side', 'Run tests', isSidechain=True),
+                   event('d', 'Run tests for the parser')]
+        path.write_text('\n'.join(map(json.dumps, records)), encoding='utf-8')
+        preview = sessions.prepare('claude', session_id, with_skills=True)
+        self.assertEqual(preview['skills']['best'], 2)
+        self.assertEqual(preview['skills']['items'], [])
+        records.append(event('e', '\u518d\u8dd1\u4e00\u904d\u6d4b\u8bd5'))
+        path.write_text('\n'.join(map(json.dumps, records)), encoding='utf-8')
+        self.assertEqual(sessions.prepare('claude', session_id, with_skills=True)['skills']['items'][0]['count'], 3)
+
     def codex_store(self):
         rollouts = self.root / 'sessions'
         rollouts.mkdir()
@@ -120,6 +140,16 @@ class AgentSessionTests(unittest.TestCase):
                 ])
             ])
 
+    def opencode_prompts(self, prompts):
+        with closing(sqlite3.connect(self.root / 'opencode' / 'fixture.db')) as db, db:
+            for index, prompt in enumerate(prompts, start=10):
+                mid = f'routine-{index}'
+                db.execute('INSERT INTO message VALUES (?, ?, ?, ?)', (mid, 'open-1', index, '{"role":"user"}'))
+                parts = prompt if isinstance(prompt, list) else [{'type': 'text', 'text': prompt}]
+                db.executemany('INSERT INTO part VALUES (?, ?, ?, ?, ?)', [
+                    (f'{mid}-{i}', 'open-1', mid, index, json.dumps(part)) for i, part in enumerate(parts)
+                ])
+
     def test_codex_metadata_and_bounded_preview(self):
         self.codex_store()
         cards = sessions.list_sessions('codex')['sessions']
@@ -135,6 +165,63 @@ class AgentSessionTests(unittest.TestCase):
         self.assertIsNone(json.loads(preview['packet'].splitlines()[-1])['git_now'])
         with self.assertRaises(h.HandoffError):
             sessions.prepare('codex', 'outside')
+
+    def test_codex_counts_turns_not_duplicate_prompt_records(self):
+        path = self.codex_store()
+
+        def turn(uid, request, folder=None):
+            return [{'type': 'event_msg', 'payload': {'type': 'task_started', 'turn_id': uid}},
+                    {'type': 'turn_context', 'payload': {'turn_id': uid, 'cwd': str(folder or self.project)}},
+                    {'type': 'response_item', 'payload': {'type': 'message', 'role': 'user',
+                     'content': [{'type': 'input_text', 'text': request}]}},
+                    {'type': 'event_msg', 'payload': {'type': 'user_message', 'message': request}},
+                    {'type': 'event_msg', 'payload': {'type': 'task_complete', 'turn_id': uid}}]
+
+        records = [*turn('a', 'Run tests'), {'type': 'compacted'}, *turn('b', 'Run tests'),
+                   *turn('c', 'Run tests'), *turn('c', 'Run tests'), *turn('alternate', 'Run tests', self.root),
+                   *turn('scoped', 'Run tests for project X')]
+        path.write_text('\n'.join(map(json.dumps, records)), encoding='utf-8')
+        self.assertEqual(sessions.prepare('codex', 'codex-1', with_skills=True)['skills']['best'], 2)
+        records.extend(turn('d', 'Please run the project tests'))
+        records.pop(-2)  # Modern logs may record only the response item.
+        path.write_text('\n'.join(map(json.dumps, records)), encoding='utf-8')
+        self.assertEqual(sessions.prepare('codex', 'codex-1', with_skills=True)['skills']['items'][0]['count'], 3)
+
+    def test_opencode_skill_draft_does_not_extend_packet_and_saves_once(self):
+        self.opencode_store()
+        self.assertEqual(h.git(self.project, 'init', '-q').returncode, 0)
+        self.opencode_prompts(['Run tests', 'Run the project tests', 'Please run the test suite.',
+                               'Do not run tests', 'Run tests for module A',
+                               [{'type': 'text', 'text': 'Run tests'}, {'type': 'file', 'name': 'attachment'}],
+                               [{'type': 'text', 'text': 'Run tests', 'synthetic': True}]])
+        ref = {'agent': 'opencode', 'id': 'open-1'}
+        preview = workbench.mutate('session-preview', ref)
+        draft, = preview['skills']['items']
+        self.assertEqual((draft['key'], draft['count'], draft['state']), ('run-tests', 3, 'draft'))
+        self.assertEqual(preview['packet'], sessions.prepare('opencode', 'open-1')['packet'])
+        self.assertNotIn(draft['text'], preview['packet'])
+        path = self.project / draft['path']
+        self.assertFalse(path.exists())
+        data = {**ref, 'key': 'run-tests', 'stamp': preview['stamp'], 'root': str(self.root), 'text': 'untrusted'}
+        with self.assertRaises(h.HandoffError):
+            workbench.mutate('session-save-skill', {**data, 'stamp': 'stale'})
+        with self.assertRaises(h.HandoffError):
+            workbench.mutate('session-save-skill', {**data, 'key': 'build-project'})
+        self.assertFalse(path.exists())
+        self.assertEqual(workbench.mutate('session-save-skill', data), {'state': 'saved'})
+        self.assertEqual(path.read_text(encoding='utf-8'), routines.skill_content('run-tests'))
+        self.assertFalse((self.root / draft['path']).exists())
+        self.assertFalse((self.project / '.opencode').exists())
+        path.write_text('User edits\n', encoding='utf-8')
+        updated = workbench.mutate('session-preview', ref)
+        self.assertEqual(updated['skills']['items'][0]['state'], 'existing')
+        self.assertEqual(workbench.mutate('session-save-skill', {**data, 'stamp': updated['stamp']}), {'state': 'existing'})
+        self.assertEqual(path.read_text(encoding='utf-8'), 'User edits\n')
+
+    def test_opencode_repeat_scan_is_bounded_to_newest_user_turns(self):
+        self.opencode_store()
+        self.opencode_prompts(['Run tests'] * 3 + ['Other task'] * sessions.ROUTINE_WINDOW)
+        self.assertEqual(sessions.prepare('opencode', 'open-1', with_skills=True)['skills']['best'], 0)
 
     def test_opencode_does_not_pass_the_old_reply_for_an_unanswered_turn(self):
         self.opencode_store()
@@ -156,4 +243,4 @@ class AgentSessionTests(unittest.TestCase):
             launcher.assert_not_called()
             self.assertEqual(workbench.mutate('session-launch', {**ref, 'target': 'codex', 'stamp': preview['stamp'],
                                                                  'root': 'ignored'}), {'launched': True})
-            launcher.assert_called_once_with(preview, 'codex')
+            launcher.assert_called_once_with({key: value for key, value in preview.items() if key != 'skills'}, 'codex')

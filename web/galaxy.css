@@ -154,7 +154,10 @@
 .review-block p { color: #434b62; margin-top: 6px; font-size: 13px; overflow-wrap: anywhere; }
 .review-block details { font-size: 12px; }
 .review-block pre { height: auto; min-height: 0; max-height: 156px; margin: 6px 0 0; border-radius: 4px; }
-#review-skill-text { max-height: 184px; }
+.review-skill { margin-top: 8px; }
+.review-skill pre { max-height: 184px; }
+.review-skill-path { font: 11px/1.5 var(--mono); }
+.review-skill .button { margin-top: 8px; min-height: 32px; font-size: 12px; }
 .review-actions { align-items: end; flex-wrap: wrap; border-top: 1px solid var(--line); padding-top: 12px; }
 .review-actions p { flex: 1 1 110px; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
 .review-actions > div, .catalog-actions { display: flex; gap: 6px; }

@@ -392,8 +392,11 @@
     for (const row of $('drawer-rows').children) row.dataset.selected = String(row.dataset.row === item.id);
     const packet = isDemo ? `# 工作交接\n\n任务：${item.goal}\n分支：${item.branch}\n下一步：${item.next}\n` : '';
     const hits = isDemo ? new Set(item.hits).size : 0;
+    $('review-skill-list').replaceChildren();
     const review = graph.review = { isDemo, packet, row, confirmed: false,
-      busy: false, preparing: !isDemo, error: '', ref: { agent: source, id: item.id } };
+      busy: false, preparing: !isDemo, error: '', skillStatus: '', ref: { agent: source, id: item.id },
+      skills: isDemo ? { best: hits, threshold: 3, items: hits >= 3 ?
+        [{ title: '运行检查点测试', count: hits, text: sampleSkill, state: 'demo' }] : [] } : null };
     set('review-mode', isDemo ? '交接预览 / 演示' : '交接预览 / 本机');
     set('review-source', nameOf(source));
     set('review-goal', item.goal);
@@ -403,22 +406,25 @@
     $('review-packet-details').hidden = !packet;
     set('review-bytes', isDemo ? `${format(encoder.encode(packet).length)} / ${format(byteLimit)} B` : '');
     set('review-packet', packet);
-    set('review-evidence', isDemo ? `${hits} / 3 条记录` : '无重复任务记录');
-    set('review-skill-state', hits >= 3 ? '发现重复任务「运行检查点测试」，已生成演示草稿。' :
-      isDemo ? '未达到 3 次，不生成草稿。' : '没有可用的重复任务证据，不生成草稿。');
-    const skill = $('review-skill-details');
-    skill.hidden = hits < 3;
-    set('review-skill-text', hits >= 3 ? sampleSkill : '');
-    for (const details of popup.querySelectorAll('details')) details.open = false;
+    $('review-packet-details').open = false;
+    renderSkills(review);
     fillTargets(review, chosen);
     reviewControls();
     popup.showModal();
     if (isDemo) return;
+    await loadReview(review);
+  }
+
+  async function loadReview(review) {
+    const popup = $('galaxy-review');
+    review.preparing = true;
+    review.error = '';
     try {
       const prepared = await api('session-preview', review.ref);
       if (graph.review !== review || !popup.open) return;
       review.packet = prepared.packet;
       review.stamp = prepared.stamp;
+      review.skills = prepared.skills;
       set('review-goal', prepared.goal);
       message('review-directory', prepared.directory);
       set('review-next', prepared.request ? `最近请求：${prepared.request}` : '');
@@ -427,10 +433,69 @@
       set('review-packet', prepared.packet);
       $('review-packet-details').hidden = false;
     } catch (error) {
+      review.packet = '';
+      review.skills = null;
+      $('review-packet-details').hidden = true;
+      set('review-bytes', '');
       review.error = error.message;
     } finally {
       review.preparing = false;
-      if (graph.review === review && popup.open) reviewControls();
+      if (graph.review === review && popup.open) {
+        renderSkills(review);
+        reviewControls();
+      }
+    }
+  }
+
+  function renderSkills(review) {
+    const { skills, isDemo } = review;
+    const items = skills?.items || [];
+    const list = $('review-skill-list');
+    const opened = new Set([...list.querySelectorAll('details[open]')].map(item => item.dataset.key));
+    set('review-evidence', skills ? `${skills.best} / ${skills.threshold} 次` : '');
+    set('review-skill-state', review.skillStatus || (items.length ?
+      isDemo ? '演示草稿，不会写入文件。' : `${items.length} 项重复任务，不计入交接包。` : review.preparing ?
+        '正在检查近期重复任务…' : review.error ? '' : '没有任务达到生成草稿的次数。'));
+    list.replaceChildren(...items.map(item => {
+      const details = node('details', null, 'review-skill');
+      details.dataset.key = item.key || '';
+      details.open = opened.has(details.dataset.key);
+      const label = item.state === 'existing' ? ' · 已有 Skill' : item.state === 'blocked' ? ' · 路径不可写' : '';
+      details.append(node('summary', `${item.title} · ${item.count} 次${label}`));
+      if (item.path) {
+        const path = node('p', item.path, 'review-skill-path');
+        path.title = skills.directory;
+        details.append(path);
+      }
+      if (item.state === 'existing') return details;
+      details.append(node('pre', item.text));
+      if (item.state === 'draft') {
+        const save = node('button', '保存到项目', 'button neutral');
+        save.type = 'button';
+        save.disabled = review.busy || review.preparing;
+        save.addEventListener('click', () => saveSkill(review, item));
+        details.append(save);
+      }
+      return details;
+    }));
+  }
+
+  async function saveSkill(review, item) {
+    if (review !== graph.review || review.busy || review.preparing || review.isDemo) return;
+    review.busy = true;
+    review.skillStatus = '正在保存 Skill…';
+    set('review-skill-state', review.skillStatus);
+    reviewControls();
+    try {
+      const result = await api('session-save-skill', { ...review.ref, stamp: review.stamp, key: item.key });
+      review.skillStatus = result.state === 'saved' ? `已保存「${item.title}」。` : `已存在「${item.title}」，未覆盖。`;
+      await loadReview(review);
+    } catch (error) {
+      review.skillStatus = error.message || '无法保存 Skill。';
+      set('review-skill-state', review.skillStatus);
+    } finally {
+      review.busy = false;
+      reviewControls();
     }
   }
 
@@ -533,6 +598,7 @@
               launcherIssue(target) ? `${launcherIssue(target)}，请复制交接包后手动打开目标工具。` : '需在目标工具中新建会话。')));
     for (const id of ['review-copy', 'review-commit']) $(id).disabled = review.busy || review.preparing || waiting || !review.packet;
     for (const id of ['review-close', 'review-target']) $(id).disabled = review.busy;
+    for (const save of $('review-skill-list').querySelectorAll('button')) save.disabled = review.busy || review.preparing;
   }
 
   async function commitReview(copyOnly = false) {

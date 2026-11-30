@@ -97,14 +97,20 @@ def launch_session(preview, target):
 def mutate(action, data):
     if action == "sessions":
         return agent_sessions.list_sessions(data.get("agent"))
-    if action in {"session-preview", "session-launch"}:
-        preview = agent_sessions.prepare(data.get("agent"), data.get("id"))
+    if action in {"session-preview", "session-launch", "session-save-skill"}:
+        preview = agent_sessions.prepare(data.get("agent"), data.get("id"), with_skills=action != "session-launch")
         if action == "session-preview":
             return preview
-        if not agent_tools.supports_launch(data.get("target")):
-            raise h.HandoffError("请选择支持自动启动的目标。")
         if preview["stamp"] != data.get("stamp"):
             raise h.HandoffError("会话或工作区状态已更新，请关闭预览后重新拖放。")
+        if action == "session-save-skill":
+            key = data.get("key")
+            skill = next((item for item in preview["skills"]["items"] if item["key"] == key), None)
+            if not skill or skill["state"] == "blocked":
+                raise h.HandoffError("此 Skill 草稿不可保存。交接仍可继续。")
+            return {"state": routines.save_draft(Path(preview["skills"]["directory"]), key)}
+        if not agent_tools.supports_launch(data.get("target")):
+            raise h.HandoffError("请选择支持自动启动的目标。")
         launch_session(preview, data["target"])
         return {"launched": True}
     directory = data.get("root")
@@ -192,7 +198,7 @@ class Handler(BaseHTTPRequestHandler):
         action = self.path.removeprefix("/api/")
         if self.path != f"/api/{action}" or action not in {
             "open", "save", "preview", "launch", "routines", "routine-tool", "routine-ignore",
-            "sessions", "session-preview", "session-launch"
+            "sessions", "session-preview", "session-launch", "session-save-skill"
         }:
             return self.send_json({"error": "Not found"}, 404)
         try:

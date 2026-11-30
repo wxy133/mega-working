@@ -29,6 +29,10 @@ Automatic launch is currently Windows-only. Run `python3 handoff.py ui` on macOS
 
 The target picker distinguishes a missing CLI, an incompatible launcher, and a platform that requires manual launch. Install from the official docs and rescan, or copy the packet. If launching fails, the preview stays open so you can copy the same packet without redragging the session.
 
+## Save a repeated task as a Skill
+
+When you prepare a handoff, megaworking looks for three independent requests of the same kind in the selected session. Supported routines include tests, review, diff summaries, linting, and local builds. Review the draft before saving it under `.agents/skills/` in the source project. No chat transcript, extra model call, background hook, or Skill text is added to the handoff. [Detection and test notes](docs/routines.md).
+
 ## What gets transferred
 
 Only a bounded task packet, up to 6,000 UTF-8 bytes. The source chat is not moved or closed. The local service does not call a model to prepare a handoff or automatically send it to a browser chat. The selected agent uses its own account when you start a new session.

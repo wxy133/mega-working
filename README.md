@@ -67,7 +67,11 @@ cd mega-working
 
 Google 在 2026 年 6 月 18 日将 Gemini CLI 的免费和 Google One 用户迁至 [Antigravity CLI](https://antigravity.google/docs/getting-started?tab=cli)，两者在目录里分开列出。VS Code 内的 Copilot 不等同于独立 GitHub Copilot CLI。新增适配器用测试数据验证，尚未在已登录的对应工具里验证模型接手结果。
 
-会话列表仅读取本地索引或会话文件开头；预览才从选中会话提取少量近期任务线索，不复制历史、不写入 Agent 存储，也不调用额外的模型。Git 信息能取到时才加入交接包，不是前置条件。无法确认原目录的会话不生成交接包。真实配额和根据交接证据生成实际 Skill 文件尚未接入。对照数据见 [验收说明](docs/acceptance.md)。
+会话列表仅读取本地索引或会话文件开头；预览才从选中会话提取少量近期任务线索，不复制历史、不写入 Agent 存储，也不调用额外的模型。Git 信息能取到时才加入交接包，不是前置条件。无法确认原目录的会话不生成交接包。真实配额尚未接入。对照数据见 [验收说明](docs/acceptance.md)。
+
+## 交接时沉淀 Skill
+
+同一个会话里多次说「运行项目测试」？交接预览发现至少 **3 次独立请求**，就会显示可审阅的 Skill 草稿。点「保存到项目」才会写入 `.agents/skills/`；不保存也能照常交接。草稿只用内置流程模板，不保留聊天原文、不装钩子、不占交接包预算。当前支持 Codex、OpenCode、Claude Code 的五类明确任务，详见 [识别范围与复跑方法](docs/routines.md)。
 
 ## CLI 与项目 Skill
 
