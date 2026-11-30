@@ -573,6 +573,7 @@
       'not-found': '未找到 CLI',
       'unsupported-launcher': '启动入口不兼容',
       'manual-platform': '此系统不支持自动启动',
+      'opencode-v2-required': copy('需要 OpenCode V2 CLI', 'OpenCode V2 CLI required'),
     }[launcherStates[id]];
   }
 
@@ -646,7 +647,7 @@
     const recheck = $('review-refresh');
     docs.hidden = review.isDemo || waiting || state !== 'not-found' || !catalog[target]?.docs;
     if (!docs.hidden) docs.href = catalog[target].docs;
-    recheck.hidden = review.isDemo || !(state === 'not-found' || state === 'unsupported-launcher' || graph.fault || review.actionError);
+    recheck.hidden = review.isDemo || !(['not-found', 'unsupported-launcher', 'opencode-v2-required'].includes(state) || graph.fault || review.actionError);
     recheck.disabled = waiting || review.busy;
     $('review-copy').hidden = !launchable;
     set('review-commit', review.isDemo ? copy('完成演示', 'Finish demo') : paste ? '复制并启动' :

@@ -5,15 +5,19 @@ from contextlib import closing
 from http.client import HTTPConnection, HTTPException
 import json
 import os
+from pathlib import Path
 import re
+import subprocess
 
 import handoff as h
 
 
 URL_ENV = 'MEGAWORKING_OPENCODE_V2_URL'
 PASSWORD_ENV = 'MEGAWORKING_OPENCODE_V2_PASSWORD'
+EXECUTABLE_ENV = 'MEGAWORKING_OPENCODE_V2_EXE'
 LOOPBACK_URL = re.compile(r'http://(127\.0\.0\.1|\[::1\]):([1-9][0-9]{0,4})/?')
 SESSION_ID = re.compile(r'ses_[0-9A-Za-z]{1,120}')
+CLI_VERSION = re.compile(r'(?:opencode v)?2\.\d+\.\d+(?:[-+][\w.+-]+)?', re.I)
 RESPONSE_LIMIT = 1024 * 1024
 MESSAGE_LIMIT = 40
 TIMEOUT = 2
@@ -26,7 +30,7 @@ class ResponseTooLarge(h.HandoffError):
 
 
 def isolate_password():
-    """Keep the adapter secret out of Git, browser and target CLI environments."""
+    """Keep the secret out of ambient child environments."""
     global _password
     if PASSWORD_ENV in os.environ:
         _password = os.environ.pop(PASSWORD_ENV)
@@ -36,21 +40,58 @@ def configured():
     return bool(os.environ.get(URL_ENV))
 
 
+def password():
+    return os.environ.get(PASSWORD_ENV, _password)
+
+
 def connect():
     match = LOOPBACK_URL.fullmatch(os.environ.get(URL_ENV, ''))
     if match is None or int(match[2]) > 65535:
         raise h.HandoffError(f'{URL_ENV} must be http://127.0.0.1:PORT or http://[::1]:PORT.')
-    password = os.environ.get(PASSWORD_ENV, _password)
-    client = Client(match[1].strip('[]'), int(match[2]), password)
+    client = Client(match[1].strip('[]'), int(match[2]), password())
     info = client.get('/api/info')
     if not isinstance(info.get('version'), str) or not info['version'].startswith('2.'):
         raise h.HandoffError('The configured local service is not OpenCode V2.')
     return client
 
 
+def launcher(probed):
+    if explicit := os.environ.get(EXECUTABLE_ENV):
+        path = Path(explicit)
+        if (not path.is_absolute() or explicit.replace('\\', '/').startswith('//')
+                or path.suffix.lower() != '.exe' or not path.is_file()):
+            return None
+        probed = [str(path)]
+    if not probed:
+        return None
+    env = {key: value for key, value in os.environ.items() if key.upper() not in {PASSWORD_ENV, 'OPENCODE_PASSWORD'}}
+    try:
+        result = subprocess.run([*probed, '--version'], cwd=Path(__file__).resolve().parent, env=env,
+                                capture_output=True, encoding='utf-8', errors='replace', timeout=3,
+                                creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return probed if result.returncode == 0 and CLI_VERSION.fullmatch(result.stdout.strip()) else None
+
+
+def launch_args(probed, packet):
+    command = launcher(probed)
+    if not command:
+        raise h.HandoffError(f'未找到 OpenCode V2 CLI。请复制交接包，或设置 {EXECUTABLE_ENV} 后重新检测。')
+    client = connect()
+    env = {key: value for key, value in os.environ.items()
+           if key.upper() not in {PASSWORD_ENV, 'OPENCODE_PASSWORD', 'NO_PROXY'}}
+    no_proxy = os.environ.get('NO_PROXY', '')
+    env['NO_PROXY'] = ','.join(filter(None, (no_proxy, '127.0.0.1', '::1', '[::1]')))
+    if secret := password():
+        env['OPENCODE_PASSWORD'] = secret
+    return [*command, '--server', client.url, '--prompt', packet], env
+
+
 class Client:
     def __init__(self, host, port, password):
         self.host, self.port = host, port
+        self.url = f'http://[{host}]:{port}' if ':' in host else f'http://{host}:{port}'
         self.headers = {'Accept': 'application/json'}
         if password:
             key = b64encode(f'opencode:{password}'.encode()).decode('ascii')

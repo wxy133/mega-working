@@ -10,7 +10,7 @@
 
 ## Try it
 
-**Windows x64:** [Download the portable ZIP](https://github.com/wxy133/mega-working/releases/download/v0.3.2/megaworking-windows-x64.zip), extract it, and double-click `megaworking.cmd`. The map opens in your browser; close the command window to stop it. No separate Python or Git install is needed for the map. Install and sign into your target agent separately. [Release notes and checksum](https://github.com/wxy133/mega-working/releases/tag/v0.3.2).
+**Windows x64:** [Download the portable ZIP](https://github.com/wxy133/mega-working/releases/download/v0.3.3/megaworking-windows-x64.zip), extract it, and double-click `megaworking.cmd`. The map opens in your browser; close the command window to stop it. No separate Python or Git install is needed for the map. Install and sign into your target agent separately. [Release notes and checksum](https://github.com/wxy133/mega-working/releases/tag/v0.3.3).
 
 To run from source, use Python 3.10+ and either clone or download the source. No Python packages or API keys are needed. Git enriches the handoff when present and is required by the separate Git checkpoint CLI.
 
@@ -25,7 +25,7 @@ Open **Demo (演示)** to try a handoff without installing an agent. In **Local 
 | Tools | Read local sessions | Receive handoffs |
 | --- | --- | --- |
 | Codex CLI, Claude Code, OpenCode V1 | Yes | Fresh CLI session with the handoff in the original folder |
-| OpenCode V2 | [Opt-in local service](docs/opencode-v2.md#setup) | Copy into a new session; V2 CLI receipt verified, automatic TUI attach to the configured server unverified |
+| OpenCode V2 | [Opt-in local service](docs/opencode-v2.md#setup) | On Windows, open a fresh session on that service in the original folder with a compatible V2 CLI; otherwise copy |
 | Gemini CLI, Antigravity CLI, Cursor CLI, GitHub Copilot CLI | No | Fresh CLI session with the handoff in the original folder |
 | Grok Build | No | Open CLI in the original folder, then paste the copied handoff |
 | Trae | Explicit checkpoint import; no chat-store access | Copy the handoff to a new chat |
@@ -33,7 +33,7 @@ Open **Demo (演示)** to try a handoff without installing an agent. In **Local 
 
 Automatic launch is currently Windows-only. Run `python3 handoff.py ui` on macOS or Linux for the demo and copy workflow. The newer CLI integrations were verified against fixtures and argument contracts, not signed-in end-to-end model runs.
 
-The [OpenCode V1](docs/acceptance.md#opencode-cli-round-trip) and [OpenCode V2](docs/acceptance.md#opencode-v2-round-trip) checks use real local session stores, test the three-request Skill threshold, and pass a handoff to a fresh `opencode run` session backed by local Ollama. They do not exercise the interactive TUI.
+The [OpenCode V1](docs/acceptance.md#opencode-cli-round-trip) and [OpenCode V2](docs/acceptance.md#opencode-v2-round-trip) checks use real local session stores, test the three-request Skill threshold, and pass a handoff to a fresh `opencode run` session backed by local Ollama. The [V2 Windows terminal check](docs/acceptance.md#opencode-v2-windows) also exercises the actual interactive CLI.
 
 The target picker distinguishes a missing CLI, an incompatible launcher, and a platform that requires manual launch. Install from the official docs and rescan, or copy the packet. If launching fails, the preview stays open so you can copy the same packet without redragging the session.
 

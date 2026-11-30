@@ -3,6 +3,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
 from pathlib import Path
+import subprocess
 from tempfile import TemporaryDirectory
 from threading import Thread
 import unittest
@@ -142,7 +143,43 @@ class OpenCodeV2Tests(unittest.TestCase):
             self.assertEqual(len(sessions.list_sessions('opencode')['sessions']), 1)
             self.assertTrue(all(auth for _, auth in self.requests))
 
-    def test_configured_server_never_launches_a_different_opencode_instance(self):
-        with patch('workbench.subprocess.Popen') as launch, self.assertRaises(h.HandoffError):
-            workbench.launch_session({}, 'opencode')
-        launch.assert_not_called()
+    def test_v2_launch_uses_verified_server_and_scopes_secret_to_target_child(self):
+        command = ['opencode.exe']
+        packet = 'Literal A & B % TEST\n{"marker":"A17"}\n'
+        with patch.object(v2.subprocess, 'run', return_value=subprocess.CompletedProcess(command, 0, 'opencode v2.4.3\n')) as probe:
+            args, env = v2.launch_args(command, packet)
+        self.assertEqual(args, ['opencode.exe', '--server', self.url, '--prompt', packet])
+        self.assertNotIn('fixture-password', json.dumps(args))
+        self.assertNotIn(v2.PASSWORD_ENV, env)
+        self.assertEqual(env['OPENCODE_PASSWORD'], 'fixture-password')
+        self.assertIn('127.0.0.1', env['NO_PROXY'].split(','))
+        self.assertNotIn(v2.PASSWORD_ENV, probe.call_args.kwargs['env'])
+
+    def test_wrong_cli_version_and_invalid_explicit_path_cannot_launch(self):
+        with patch.object(v2.subprocess, 'run', return_value=subprocess.CompletedProcess([], 0, '1.19.6\n')):
+            with self.assertRaisesRegex(h.HandoffError, 'V2 CLI'):
+                v2.launch_args(['opencode.exe'], 'packet')
+        with patch.dict(os.environ, {v2.EXECUTABLE_ENV: 'tool.exe'}), patch.object(v2.subprocess, 'run') as probe:
+            self.assertIsNone(v2.launcher(['opencode.exe']))
+            probe.assert_not_called()
+        self.assertEqual(self.requests, [])
+
+    def test_server_authentication_failure_leaves_the_session_unlaunched(self):
+        self.payloads['/api/info'] = (401, {}, b'')
+        with patch.object(v2, 'launcher', return_value=['verified.exe']), \
+                self.assertRaisesRegex(h.HandoffError, 'authentication failed'):
+            v2.launch_args(['verified.exe'], 'packet')
+        self.assertEqual([path for path, _ in self.requests], ['/api/info'])
+
+    @unittest.skipUnless(os.name == 'nt', 'Windows console launch')
+    def test_windows_starts_v2_interactive_in_the_verified_source_folder(self):
+        preview = {'packet': 'Short handoff', 'directory': str(self.project)}
+        with patch('agent_tools.probe', return_value=(True, ['verified.exe'])), patch.object(v2.subprocess, 'run',
+                return_value=subprocess.CompletedProcess([], 0, 'opencode v2.4.3\n')), patch('workbench.subprocess.Popen') as launch:
+            launch.return_value.wait.side_effect = subprocess.TimeoutExpired('verified.exe', 0.35)
+            workbench.launch_session(preview, 'opencode')
+        self.assertEqual(launch.call_args.args[0], ['verified.exe', '--server', self.url, '--prompt', preview['packet']])
+        self.assertEqual(launch.call_args.kwargs['cwd'], str(self.project))
+        self.assertEqual(launch.call_args.kwargs['creationflags'], subprocess.CREATE_NEW_CONSOLE)
+        self.assertFalse(launch.call_args.kwargs['shell'])
+        self.assertNotIn(v2.PASSWORD_ENV, launch.call_args.kwargs['env'])

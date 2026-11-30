@@ -82,13 +82,16 @@ def launch(root, state, target):
 
 
 def launch_session(preview, target):
-    if target == 'opencode' and opencode_v2.configured():
-        raise h.HandoffError('请复制交接包，在已连接 V2 服务的 OpenCode 中新建会话。')
     if os.name != "nt":
         raise h.HandoffError("此系统请复制交接包，在目标工具的新会话中提交。")
-    args = agent_tools.launch_args(target, preview["packet"])
+    options = {}
+    if target == 'opencode' and opencode_v2.configured():
+        args, options['env'] = opencode_v2.launch_args(agent_tools.probe('opencode')[1], preview['packet'])
+    else:
+        args = agent_tools.launch_args(target, preview['packet'])
     try:
-        process = subprocess.Popen(args, cwd=preview["directory"], creationflags=subprocess.CREATE_NEW_CONSOLE, shell=False)
+        process = subprocess.Popen(args, cwd=preview["directory"], creationflags=subprocess.CREATE_NEW_CONSOLE,
+                                   shell=False, **options)
     except OSError:
         raise h.HandoffError("无法启动目标工具。请重新检测，或复制交接包后手动打开。") from None
     try:
@@ -184,7 +187,10 @@ class Handler(BaseHTTPRequestHandler):
             probes = {key: agent_tools.probe(key) for key, tool in agent_tools.TOOLS.items() if tool.command}
             states = {key: agent_tools.launcher_state(key, *probes.get(key, (False, None))) for key in agent_tools.TOOLS}
             if opencode_v2.configured():
-                states['opencode'] = 'copy-only'
+                if os.name != 'nt':
+                    states['opencode'] = 'manual-platform'
+                else:
+                    states['opencode'] = 'ready' if opencode_v2.launcher(probes['opencode'][1]) else 'opencode-v2-required'
             launchers = {key: state == "ready" for key, state in states.items()}
             return self.send_json({"cwd": str(Path.cwd()), "limit": h.PROMPT_LIMIT, "launchers": launchers,
                                    "launcherStates": states, "agents": discover_agents(probes),

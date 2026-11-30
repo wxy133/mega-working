@@ -45,6 +45,18 @@ python scripts/check_opencode_handoff.py C:\path\to\opencode.exe
 python scripts/check_opencode_v2.py C:\path\to\opencode.exe
 ```
 
+<a id="opencode-v2-windows"></a>
+
+### Windows 交互终端
+
+同一天用 `2.4.3` 在 Windows 伪终端执行了真实交互式 CLI。验收从 megaworking 的确认接口调用启动逻辑，检查指定服务（不是默认实例）创建了新会话且保留原目录。服务记录的用户输入与 **652 字节**预览逐字相同，无需粘贴或按回车；新会话恢复了 **2/2 个预设事实**，最后一步报告 366 输入 token、3 缓存读取 token、20 输出 token。测试使用本机模型和临时合成会话，不代表所有终端、账号或模型。
+
+复跑需 Windows、OpenCode V2、Ollama `qwen2.5:7b` 和测试依赖 `pywinpty`（应用运行本身不需要）：
+
+```powershell
+python scripts/check_opencode_v2.py C:\path\to\opencode.exe --interactive
+```
+
 ## 只有「继续」时的对照
 
 `--compare-follow-up` 在同一个合成源会话中先提出「检查重复 ID A17，禁止修改文件」，随后只说 `Continue`。来源 Agent 被固定为只回复 `PENDING`，标题不包含任务事实。两个新的 `opencode run` 会话分别收到原始交接包和去掉「此前任务线索」的同一份交接包。检查新会话能否恢复重复 ID 和禁止编辑这两个预设事实；工具权限全关，不执行任务。
