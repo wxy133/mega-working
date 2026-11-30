@@ -21,6 +21,8 @@
 
 [Codex ↔ OpenCode 双向实测](docs/acceptance.md#codex-opencode-round-trip)：用真实 CLI 和本机模型验证原目录、新会话和两项预设任务事实。示例与复跑命令公开，不用个人会话。
 
+[Claude Code ↔ OpenCode 双向实测](docs/acceptance.md#claude-opencode-round-trip)：两边都从原目录开新会话接住了合成任务，短包分别为 708 和 650 字节。
+
 <a id="use-cases"></a>
 
 ## 使用场景
@@ -71,7 +73,7 @@ cd mega-working
 | Trae | [手动导入的检查点](docs/workflows.md#trae-capture)，不读取 Trae 历史 | 只复制交接包 |
 | Claude / Grok / Gemini / ChatGPT 网页版、其他工具 | 未接入 | 只复制交接包，不模拟网页输入，不自动上传 |
 
-Google 在 2026 年 6 月 18 日将 Gemini CLI 的免费和 Google One 用户迁至 [Antigravity CLI](https://antigravity.google/docs/getting-started?tab=cli)，两者在目录里分开列出。VS Code 内的 Copilot 不等同于独立 GitHub Copilot CLI。新增适配器用测试数据验证，尚未在已登录的对应工具里验证模型接手结果。
+Google 在 2026 年 6 月 18 日将 Gemini CLI 的免费和 Google One 用户迁至 [Antigravity CLI](https://antigravity.google/docs/getting-started?tab=cli)，两者在目录里分开列出。VS Code 内的 Copilot 不等同于独立 GitHub Copilot CLI。Claude Code 的非交互 CLI 已完成本机实测；Gemini / Antigravity 和 Grok 等仍主要用测试数据核对启动参数。
 
 会话列表仅读取本地索引或会话文件开头；预览才从选中会话提取少量近期任务线索，不复制历史、不写入 Agent 存储，也不调用额外的模型。Git 信息能取到时才加入交接包，不是前置条件。无法确认原目录的会话不生成交接包。真实配额尚未接入。可复跑 [OpenCode 1.19.6 合成会话接手](docs/acceptance.md#opencode-cli-round-trip) 或阅读 [短包与长输入对照](docs/acceptance.md#本机记录)。
 

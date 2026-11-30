@@ -71,6 +71,17 @@ class AgentSessionTests(unittest.TestCase):
         with self.assertRaises(h.HandoffError):
             sessions.prepare('claude', session_id)
 
+    def test_claude_does_not_guess_an_unavailable_original_directory(self):
+        session_id, path = self.claude_store()
+        user = {'type': 'user', 'sessionId': session_id,
+                'message': {'role': 'user', 'content': 'Inspect the synthetic fixture'}}
+        for variant in ({}, {'cwd': 'relative/path'}, {'cwd': str(self.root / 'deleted project')}):
+            with self.subTest(variant=variant):
+                path.write_text(json.dumps({**user, **variant}) + '\n', encoding='utf-8')
+                self.assertEqual(sessions.list_sessions('claude')['sessions'], [])
+                with self.assertRaises(h.HandoffError):
+                    sessions.prepare('claude', session_id)
+
     def test_claude_repeats_exclude_replay_compaction_and_subagent(self):
         session_id, path = self.claude_store()
 

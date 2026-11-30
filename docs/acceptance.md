@@ -19,6 +19,25 @@
 python scripts/check_cross_agent.py C:\path\to\codex.exe C:\path\to\opencode.exe
 ```
 
+<a id="claude-opencode-round-trip"></a>
+
+## Claude Code 与 OpenCode 双向接手
+
+2026-11-30 在 Windows x64 上用官方 **Claude Code `2.1.332`**、**OpenCode `1.19.6`** 和本机 Ollama `qwen2.5:7b` 验证。两条路径都从真实来源 CLI 写入临时会话开始，再由 megaworking 读取本机存储。接收 CLI 在原目录开新会话，读取短包与同一条评分提问，恢复重复 ID 和「不允许编辑」这两个事实。验收同时检查源会话仍在、工作目录内的夹具未变。
+
+| 方向 / Direction | 短包 / Packet | 事实 / Facts | 接收端 token / Receiver tokens |
+| --- | ---: | ---: | --- |
+| Claude Code → OpenCode | 708 UTF-8 字节 | 2/2（两次均通过） | `input`: 336–338；`cache.read`: 3；`output`: 20 |
+| OpenCode → Claude Code | 650 UTF-8 字节 | 2/2（两次均通过） | `input_tokens`: 488–490；`cache_read_input_tokens`: 3；`output_tokens`: 20 |
+
+同一组测试完整复跑两次，只使用合成数据，不登录云账号。表中 token 是各自 CLI 报告的原始字段，包含工具自身提示和评分提问，不是纯短包分词，也不代表实际项目的命中率、计费量或两个工具的成本差。这里只验证非交互 CLI，不验证 Claude Code 首次登录、交互终端或云模型。
+
+复跑需要支持 Anthropic 兼容接口的本机 Ollama、`qwen2.5:7b`、Claude Code CLI 和 OpenCode V1 CLI。Claude Code 在 Windows 找不到 Git Bash 时，先将 `CLAUDE_CODE_GIT_BASH_PATH` 设为本机 `bash.exe` 的完整路径。
+
+```powershell
+python scripts/check_claude_handoff.py C:\path\to\claude.exe C:\path\to\opencode.exe
+```
+
 <a id="opencode-cli-round-trip"></a>
 
 ## OpenCode CLI 合成会话接手

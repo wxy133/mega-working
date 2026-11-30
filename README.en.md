@@ -8,6 +8,8 @@
 
 [Reproduce a Codex ↔ OpenCode handoff](docs/acceptance.md#codex-opencode-round-trip) with real CLIs and local Ollama. Both directions were checked in fresh sessions using temporary projects and synthetic task facts, without using personal chats.
 
+[Reproduce a Claude Code ↔ OpenCode handoff](docs/acceptance.md#claude-opencode-round-trip) in both directions. The receiving CLIs kept the original folder and recovered both task facts from 708- and 650-byte packets.
+
 ## Try it
 
 **Windows x64:** Download `megaworking-windows-x64.zip` from [GitHub Releases](https://github.com/wxy133/mega-working/releases), extract it, and double-click `megaworking.cmd`. Close the command window to stop the map. No separate Python or Git install is needed; install and sign into your target agent separately. Interactive OpenCode V2 launch requires v0.3.3 or the current source; v0.3.2 uses copy for V2 targets.
@@ -31,7 +33,7 @@ Open **Demo (演示)** to try a handoff without installing an agent. In **Local 
 | Trae | Explicit checkpoint import; no chat-store access | Copy the handoff to a new chat |
 | Web chat tools, other tools | No | Copy the handoff to a new chat |
 
-Automatic launch is currently Windows-only. Run `python3 handoff.py ui` on macOS or Linux for the demo and copy workflow. The newer CLI integrations were verified against fixtures and argument contracts, not signed-in end-to-end model runs.
+Automatic launch is currently Windows-only. Run `python3 handoff.py ui` on macOS or Linux for the demo and copy workflow. Claude Code was exercised non-interactively with a local model; Gemini / Antigravity and Grok are still covered primarily by fixtures and argument checks.
 
 The [OpenCode V1](docs/acceptance.md#opencode-cli-round-trip) and [OpenCode V2](docs/acceptance.md#opencode-v2-round-trip) checks use real local session stores, test the three-request Skill threshold, and pass a handoff to a fresh `opencode run` session backed by local Ollama. The [V2 Windows terminal check](docs/acceptance.md#opencode-v2-windows) also exercises the actual interactive CLI.
 

@@ -21,4 +21,10 @@ Windows 便携包只包含显式列出的文件和固定版本的 CPython。维�
 
 新增适配器应明确区分「可读来源」「可启动接收」和「仅复制」。不读取凭据、不复制完整会话、不把交接文本拼进 shell 命令；执行前保留用户确认。请只使用合成或脱敏证据，不上传私有路径、对话、账号信息或未公开代码。
 
+## Report a Compatibility Check / 提交兼容性实测
+
+无需提交代码。在[现有兼容性验证讨论](https://github.com/wxy133/mega-working/issues/1)贴上系统、两个 CLI 的版本、交接方向、是否保留目录及是否新开会话。能测 token 时注明接收侧的原始字段；只测了复制或启动也欢迎注明。可从[验收脚本](docs/acceptance.md)复跑现有案例，不要上传真实对话。
+
+No code is required. Add the OS, CLI versions, direction, and pass/fail for the original folder and fresh session to the [existing compatibility issue](https://github.com/wxy133/mega-working/issues/1). Mark copy-only and launch-only checks as such. Report receiver token fields only when measured, and share no real chat logs.
+
 **English:** Fork the repository, open a branch, and run `python -m unittest discover -s tests -v` before opening a PR. Include the OS and agent version, what was tested, and what remains unverified. Use synthetic fixtures rather than real chat logs.
