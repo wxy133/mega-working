@@ -454,6 +454,7 @@
     set('review-goal', item.goal);
     set('review-next', isDemo ? next : '');
     message('review-directory', item.directory || '');
+    message('review-earlier', '');
     message('review-report', '');
     $('review-packet-details').hidden = !packet;
     set('review-bytes', isDemo ? `${format(encoder.encode(packet).length)} / ${format(byteLimit)} B` : '');
@@ -481,6 +482,8 @@
       message('review-directory', prepared.directory);
       const label = review.ref.agent === 'trae' ? '下一步' : '最近请求';
       set('review-next', prepared.request ? `${label}：${prepared.request}` : '');
+      message('review-earlier', prepared.earlierRequest ? `此前任务线索（未复验）：${prepared.earlierRequest}` :
+        prepared.followUp ? '本次交接包未带上此前的任务请求。' : '');
       message('review-report', prepared.report ? `来源 Agent 报告（未复验）：${prepared.report}` : '');
       set('review-bytes', `${format(prepared.bytes)} / ${format(byteLimit)} B`);
       set('review-packet', prepared.packet);
@@ -488,6 +491,7 @@
     } catch (error) {
       review.packet = '';
       review.skills = null;
+      message('review-earlier', '');
       $('review-packet-details').hidden = true;
       set('review-bytes', '');
       review.error = error.message;

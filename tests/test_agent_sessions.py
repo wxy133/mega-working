@@ -142,7 +142,8 @@ class AgentSessionTests(unittest.TestCase):
 
     def opencode_prompts(self, prompts):
         with closing(sqlite3.connect(self.root / 'opencode' / 'fixture.db')) as db, db:
-            for index, prompt in enumerate(prompts, start=10):
+            last, = db.execute('SELECT max(time_created) FROM message').fetchone()
+            for index, prompt in enumerate(prompts, start=max(9, last or 0) + 1):
                 mid = f'routine-{index}'
                 db.execute('INSERT INTO message VALUES (?, ?, ?, ?)', (mid, 'open-1', index, '{"role":"user"}'))
                 parts = prompt if isinstance(prompt, list) else [{'type': 'text', 'text': prompt}]
@@ -165,6 +166,48 @@ class AgentSessionTests(unittest.TestCase):
         self.assertIsNone(json.loads(preview['packet'].splitlines()[-1])['git_now'])
         with self.assertRaises(h.HandoffError):
             sessions.prepare('codex', 'outside')
+
+    def test_codex_follow_up_requires_verified_turn_in_same_directory(self):
+        path = self.codex_store()
+
+        def turn(uid, request, folder):
+            return [{'type': 'turn_context', 'payload': {'turn_id': uid, 'cwd': str(folder)}},
+                    {'type': 'event_msg', 'payload': {'type': 'user_message', 'message': request}},
+                    {'type': 'response_item', 'payload': {'type': 'message', 'role': 'user',
+                     'content': [{'type': 'input_text', 'text': request}]}}]
+
+        last = turn('latest', '\u7ee7\u7eed\u5427\u3002', self.project)
+        earlier = 'Finish the JSON export fixture. API_KEY=fixture-secret'
+        for cwd, boundary, expected in [
+                (self.project, [], 'Finish the JSON export fixture. [redacted]'),
+                (self.root, [], ''), (self.project, [{'type': 'compacted'}], '')]:
+            with self.subTest(cwd=cwd, boundary=boundary):
+                records = [*turn('previous', earlier, cwd), *boundary, *last]
+                path.write_text('\n'.join(map(json.dumps, records)), encoding='utf-8')
+                preview = sessions.prepare('codex', 'codex-1')
+                self.assertTrue(preview['followUp'])
+                self.assertEqual(preview['request'], '\u7ee7\u7eed\u5427\u3002')
+                self.assertEqual(preview['earlierRequest'], expected)
+                self.assertNotIn('fixture-secret', preview['packet'])
+
+    def test_claude_follow_up_stops_at_boundary_or_changed_directory(self):
+        session_id, path = self.claude_store()
+
+        def user(prompt, folder):
+            return {'type': 'user', 'sessionId': session_id, 'cwd': str(folder),
+                    'message': {'role': 'user', 'content': prompt}}
+
+        for middle, expected in [
+                ([user('Check the backup manifest', self.project)], 'Check the backup manifest'),
+                ([{'type': 'system', 'subtype': 'compact_boundary'}], ''),
+                ([user('Other directory task', self.root)], '')]:
+            with self.subTest(middle=middle):
+                before = [user('Older task', self.project), *middle, user('Keep going', self.project)]
+                path.write_text('\n'.join(map(json.dumps, before)), encoding='utf-8')
+                preview = sessions.prepare('claude', session_id)
+                self.assertTrue(preview['followUp'])
+                self.assertEqual(preview['earlierRequest'], expected)
+                self.assertNotIn('Other directory task', preview['packet'])
 
     def test_codex_counts_turns_not_duplicate_prompt_records(self):
         path = self.codex_store()
@@ -232,6 +275,56 @@ class AgentSessionTests(unittest.TestCase):
         self.assertNotIn('SYNTHETIC_ONLY', preview['packet'])
         self.assertNotIn('TOOL_ONLY', preview['packet'])
         self.assertFalse(sessions.list_sessions('grok')['supported'])
+
+    def test_opencode_latest_follow_up_uses_one_previous_request_not_old_reply(self):
+        self.opencode_store()
+        self.opencode_prompts(['Rewrite importer', 'Check duplicate fixture', 'Continue', 'Please continue.'])
+        ref = {'agent': 'opencode', 'id': 'open-1'}
+        preview = workbench.mutate('session-preview', ref)
+        self.assertTrue(preview['followUp'])
+        self.assertEqual(preview['request'], 'Please continue.')
+        self.assertEqual(preview['earlierRequest'], 'Check duplicate fixture')
+        self.assertEqual(preview['report'], '')
+        self.assertNotIn('Rewrite importer', preview['packet'])
+        self.assertNotIn('Old reply', preview['packet'])
+        payload = json.loads(preview['packet'].splitlines()[-1])
+        self.assertEqual(payload['earlier_user_request_unverified'], preview['earlierRequest'])
+        with patch('workbench.launch_session') as launch:
+            workbench.mutate('session-launch', {**ref, 'target': 'codex', 'stamp': preview['stamp']})
+            self.assertEqual(launch.call_args.args[0]['packet'], preview['packet'])
+
+    def test_opencode_follow_up_stops_at_recent_window_and_compaction(self):
+        self.opencode_store()
+        self.opencode_prompts(['Inspect missed record'] + ['Continue'] * (sessions.FOLLOW_UP_LOOKBACK + 1))
+        preview = sessions.prepare('opencode', 'open-1')
+        self.assertTrue(preview['followUp'])
+        self.assertEqual(preview['earlierRequest'], '')
+        self.opencode_prompts(['Fix import', [{'type': 'compaction', 'auto': True}], 'Continue'])
+        preview = sessions.prepare('opencode', 'open-1')
+        self.assertEqual(preview['earlierRequest'], '')
+        self.assertNotIn('Fix import', preview['packet'])
+
+    def test_context_not_added_when_latest_has_scope_or_attachment(self):
+        self.opencode_store()
+        self.opencode_prompts(['Old task', 'Continue the parser refactor'])
+        preview = sessions.prepare('opencode', 'open-1')
+        self.assertFalse(preview['followUp'])
+        self.assertEqual(preview['earlierRequest'], '')
+        self.opencode_prompts(['Old task', 'Continue the parser refactor',
+                               [{'type': 'text', 'text': 'Continue'}, {'type': 'file', 'name': 'fixture'}]])
+        preview = sessions.prepare('opencode', 'open-1')
+        self.assertFalse(preview['followUp'])
+        self.assertEqual(preview['earlierRequest'], '')
+
+    def test_optional_earlier_request_never_displaces_required_packet_fields(self):
+        card = {'title': 'Fixture', 'directory': str(self.project)}
+        base = sessions.preview_packet('codex', card, 'Continue', '', None, ['x' * 5100])
+        preview = sessions.preview_packet('codex', card, 'Continue', '', None, ['x' * 5100],
+                                          earlier='\\' * sessions.EARLIER_REQUEST_LIMIT, follow_up=True)
+        self.assertEqual(preview['packet'], base['packet'])
+        self.assertEqual(preview['stamp'], base['stamp'])
+        self.assertEqual(preview['earlierRequest'], '')
+        self.assertTrue(preview['followUp'])
 
     def test_launch_reloads_same_preview_and_ignores_client_directory(self):
         self.opencode_store()

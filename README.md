@@ -34,7 +34,7 @@
 
 ## 快速开始
 
-**Windows x64：** [下载便携 ZIP](https://github.com/wxy133/mega-working/releases/download/v0.3.0/megaworking-windows-x64.zip)，解压后双击 `megaworking.cmd`。星图在浏览器打开，关闭命令窗口即可停止。不需要安装 Python 或 Git；接收交接的 Agent CLI 仍需自行安装和登录。[发行说明与校验值](https://github.com/wxy133/mega-working/releases/tag/v0.3.0)。
+**Windows x64：** [下载便携 ZIP](https://github.com/wxy133/mega-working/releases/download/v0.3.1/megaworking-windows-x64.zip)，解压后双击 `megaworking.cmd`。星图在浏览器打开，关闭命令窗口即可停止。不需要安装 Python 或 Git；接收交接的 Agent CLI 仍需自行安装和登录。[发行说明与校验值](https://github.com/wxy133/mega-working/releases/tag/v0.3.1)。
 
 从源码运行需要 **Python 3.10+**，不需要装 Python 包或提供 API 密钥。以下用 Git 获取源码，也可以在 GitHub 下载源码 ZIP。Git 可用时会补充项目信息；只有独立的 Git 检查点 CLI 把 Git 作为必需项。
 
@@ -71,6 +71,8 @@ cd mega-working
 Google 在 2026 年 6 月 18 日将 Gemini CLI 的免费和 Google One 用户迁至 [Antigravity CLI](https://antigravity.google/docs/getting-started?tab=cli)，两者在目录里分开列出。VS Code 内的 Copilot 不等同于独立 GitHub Copilot CLI。新增适配器用测试数据验证，尚未在已登录的对应工具里验证模型接手结果。
 
 会话列表仅读取本地索引或会话文件开头；预览才从选中会话提取少量近期任务线索，不复制历史、不写入 Agent 存储，也不调用额外的模型。Git 信息能取到时才加入交接包，不是前置条件。无法确认原目录的会话不生成交接包。真实配额尚未接入。可复跑 [OpenCode 1.19.6 合成会话接手](docs/acceptance.md#opencode-cli-round-trip) 或阅读 [短包与长输入对照](docs/acceptance.md#本机记录)。
+
+当最近请求只有「继续」「Please continue」等短句时，预览会尝试另带一条近期任务请求，标为「此前任务线索（未复验）」。只在同一会话、可确认的范围内回看，最多补 650 字节文字；不跨已识别的压缩边界，也不挤占交接包的必需字段。
 
 ## 交接时沉淀 Skill
 

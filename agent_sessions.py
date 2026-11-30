@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 import re
 import sqlite3
+from typing import NamedTuple
 
 import agent_tools
 import captures
@@ -22,6 +23,8 @@ LIST_LIMIT = 20
 SCAN_LIMIT = 80
 TAIL_LIMIT = 1024 * 1024
 ROUTINE_WINDOW = 30
+FOLLOW_UP_LOOKBACK = 5
+EARLIER_REQUEST_LIMIT = 650
 CLAUDE_HEAD = 64 * 1024
 CLAUDE_ID = re.compile(r'[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}')
 SECRET = re.compile(
@@ -29,6 +32,68 @@ SECRET = re.compile(
     r'|\bBearer\s+[^\s,;]+|\b[\w-]*(?:api[_-]?key|token|password|secret)\s*[:=]\s*["\']?[^\s,;"\']+)'
 )
 EMBED = re.compile(r'(?is)<(environment_context|app-context|permissions instructions|user_action)>.*?</\1>')
+FOLLOW_UP = re.compile(r'(?:please )?(?:continue|carry on|keep going|go ahead|proceed)|(?:请)?(?:继续(?:吧|做)?|接着做)', re.I)
+ACK = re.compile(r'(?:ok(?:ay)?|yes|thanks|好(?:的)?|可以|收到|谢谢)', re.I)
+
+
+class Excerpt(NamedTuple):
+    request: str
+    report: str
+    earlier: str = ''
+    follow_up: bool = False
+
+
+def user_role(plain):
+    if isinstance(plain, str) and FOLLOW_UP.fullmatch(plain.strip().rstrip('.!。！')):
+        return 'follow-up'
+    return 'user'
+
+
+def choose_excerpt(messages, scoped=False):
+    request = report = pending = earlier = ''
+    follow_up = False
+    in_older_turn = not scoped
+    user_turns = 0
+    for role, text in messages:
+        if role == 'wrong-directory':
+            if not request:
+                raise h.HandoffError('Claude Code 会话的工作目录不一致，未生成交接包。')
+            break
+        if role == 'scope':
+            if not text:
+                break
+            if pending:
+                earlier = pending
+                break
+            in_older_turn = True
+            continue
+        if not text:
+            continue
+        if role == 'assistant':
+            if not request and not report:
+                report = text
+            continue
+        if not request:
+            request, follow_up = text, role == 'follow-up'
+            if not follow_up:
+                break
+            # Codex can emit a second copy of the user message before the turn context.
+            in_older_turn = not scoped
+        elif in_older_turn and not pending:
+            user_turns += 1
+            if role == 'user':
+                if user_role(text) == 'follow-up' or ACK.fullmatch(text.strip().rstrip('.!。！')):
+                    break
+                candidate = h.clip(text, EARLIER_REQUEST_LIMIT)
+                if not scoped:
+                    earlier = candidate
+                    break
+                pending = candidate
+            elif user_turns == FOLLOW_UP_LOOKBACK:
+                break
+            if scoped:
+                in_older_turn = False
+    return Excerpt(request, report, earlier, follow_up)
 
 
 def codex_home():
@@ -244,7 +309,10 @@ def claude_context(session_id, with_skills=False):
     if with_skills:
         lines = list(lines)
         repeat = claude_repeats(lines, session_id, directory)
-    report = ''
+    return card, choose_excerpt(claude_messages(lines, session_id, directory)), repeat
+
+
+def claude_messages(lines, session_id, directory):
     for entry in lines:
         if entry.get('type') == 'system' and entry.get('subtype') == 'compact_boundary':
             break
@@ -252,12 +320,11 @@ def claude_context(session_id, with_skills=False):
         if not role or not (text := claude_text(entry, 950 if role == 'user' else 825)):
             continue
         if valid_directory(entry.get('cwd')) != directory:
-            raise h.HandoffError('Claude Code 会话的工作目录不一致，未生成交接包。')
+            yield 'wrong-directory', ''
+            break
         if role == 'user':
-            return card, text, report, repeat
-        if not report:
-            report = text
-    return card, '', report, repeat
+            role = user_role(plain_text(entry['message'].get('content'), 'text'))
+        yield role, text
 
 
 def plain_text(content, kind):
@@ -317,50 +384,58 @@ def codex_repeats(lines, directory):
     return repeat_counts(turns())
 
 
-def codex_messages(lines):
-    final = ''
+def codex_messages(lines, directory):
     for entry in lines:
+        kind = entry.get('type')
+        if kind == 'compacted':
+            break
         payload = entry.get('payload')
         if not isinstance(payload, dict):
             continue
-        if entry.get('type') == 'event_msg' and payload.get('type') == 'user_message':
-            if text := safe_text(payload.get('message'), 950):
-                return text, final
-        if entry.get('type') != 'response_item' or payload.get('type') != 'message':
+        if kind == 'turn_context':
+            yield 'scope', valid_directory(payload.get('cwd')) == directory
+        elif kind == 'event_msg' and payload.get('type') == 'user_message':
+            raw = payload.get('message')
+            plain = None if any(payload.get(key) for key in ('images', 'local_images', 'text_elements')) else raw
+            yield user_role(plain), safe_text(raw, 950)
+        if kind != 'response_item' or payload.get('type') != 'message':
             continue
         content = payload.get('content')
         if not isinstance(content, list):
             continue
         role = payload.get('role')
-        if role == 'user' or (role == 'assistant' and payload.get('phase') in (None, 'final_answer') and not final):
+        if role == 'user' or (role == 'assistant' and payload.get('phase') in (None, 'final_answer')):
             kinds = ('input_text',) if role == 'user' else ('output_text',)
             text = safe_text(' '.join(item['text'][:5000] for item in content[:10] if isinstance(item, dict)
                                       and item.get('type') in kinds and isinstance(item.get('text'), str)),
                              950 if role == 'user' else 825)
-            if text and role == 'user':
-                return text, final
-            final = text
-    return '', final
+            yield user_role(plain_text(content, 'input_text')) if role == 'user' else role, text
 
 
 def opencode_messages(db, session_id):
-    rows = db.execute("SELECT id, json_extract(data, '$.role') AS role FROM message "
+    rows = db.execute("SELECT id, json_extract(data, '$.role') AS role, json_extract(data, '$.summary') AS summary FROM message "
                       "WHERE session_id = ? ORDER BY time_created DESC, id DESC LIMIT 100", (session_id,))
-    final = ''
     for row in rows:
-        if row['role'] not in ('user', 'assistant'):
+        role = row['role']
+        if role not in ('user', 'assistant'):
             continue
-        parts = db.execute("SELECT substr(json_extract(data, '$.text'), 1, 2200) FROM part "
-                           "WHERE session_id = ? AND message_id = ? AND json_extract(data, '$.type') = 'text' "
-                           "AND coalesce(json_extract(data, '$.synthetic'), 0) = 0 "
-                           "ORDER BY time_created, id LIMIT 4", (session_id, row['id']))
-        text = safe_text(' '.join(part[0] for part in parts if isinstance(part[0], str)),
-                         950 if row['role'] == 'user' else 825)
-        if text and row['role'] == 'user':
-            return text, final
-        if not final:
-            final = text
-    return '', final
+        if role == 'assistant' and row['summary'] == 1:
+            break
+        parts = db.execute("SELECT json_extract(data, '$.type'), substr(json_extract(data, '$.text'), 1, 2200) "
+                           "FROM part WHERE session_id = ? AND message_id = ? "
+                           "AND (json_extract(data, '$.type') = 'compaction' OR "
+                           "(json_extract(data, '$.type') = 'text' AND coalesce(json_extract(data, '$.synthetic'), 0) = 0)) "
+                           "ORDER BY json_extract(data, '$.type'), time_created, id LIMIT 4", (session_id, row['id'])).fetchall()
+        if any(kind == 'compaction' for kind, _ in parts):
+            break
+        raw = ' '.join(part for _, part in parts if isinstance(part, str))
+        if role == 'user' and len(parts) == 1 and user_role(raw) == 'follow-up':
+            attachment = db.execute("SELECT 1 FROM part WHERE session_id = ? AND message_id = ? "
+                                    "AND json_extract(data, '$.type') <> 'text' LIMIT 1",
+                                    (session_id, row['id'])).fetchone()
+            if not attachment:
+                role = 'follow-up'
+        yield role, safe_text(raw, 825 if role == 'assistant' else 950)
 
 
 def opencode_repeats(db, session_id):
@@ -399,13 +474,14 @@ def prepare(agent, session_id, with_skills=False):
     if agent == 'trae':
         return prepare_capture(session_id, with_skills)
     if agent == 'claude':
-        card, request, report, repeat = claude_context(session_id, with_skills)
+        card, excerpt, repeat = claude_context(session_id, with_skills)
     else:
-        card, request, report, repeat = sqlite_context(agent, session_id, with_skills)
-    if not request and not report:
+        card, excerpt, repeat = sqlite_context(agent, session_id, with_skills)
+    if not excerpt.request and not excerpt.report:
         raise h.HandoffError('未找到可用的近期任务线索。')
     root, git, pins = git_details(Path(card['directory']))
-    preview = preview_packet(agent, card, request, report, git, pins)
+    preview = preview_packet(agent, card, excerpt.request, excerpt.report, git, pins,
+                             earlier=excerpt.earlier, follow_up=excerpt.follow_up)
     if with_skills:
         preview['skills'] = {**routines.drafts(root, repeat), 'directory': str(root)}
     return preview
@@ -474,20 +550,22 @@ def sqlite_context(agent, session_id, with_skills=False):
                 if with_skills:
                     lines = list(lines)
                     repeat = codex_repeats(lines, Path(card['directory']))
-                request, report = codex_messages(lines)
+                excerpt = choose_excerpt(codex_messages(lines, Path(card['directory'])), scoped=True)
             else:
-                request, report = opencode_messages(db, session_id)
+                excerpt = choose_excerpt(opencode_messages(db, session_id))
                 if with_skills:
                     repeat = opencode_repeats(db, session_id)
     except sqlite3.Error as exc:
         raise h.HandoffError('本机会话存储暂时无法读取。') from exc
-    return card, request, report, repeat
+    return card, excerpt, repeat
 
 
-def preview_packet(agent, card, request, report, git, pins, task=None):
+def preview_packet(agent, card, request, report, git, pins, task=None, *, earlier='', follow_up=False):
     notes = {'source': agent, 'directory': card['directory'], 'session_title': card['title']}
     if task is None:
         notes.update(recent_user_request=request, source_agent_report_unverified=report)
+        if earlier:
+            notes['earlier_user_request_unverified'] = earlier
     else:
         notes['user_selected_checkpoint_unverified'] = task
     notes.update(git_now=git, workspace_constraints=pins)
@@ -498,8 +576,13 @@ def preview_packet(agent, card, request, report, git, pins, task=None):
                    'user intent before changing anything; preserve edits and ask if the next action is unclear. '
                    'Do not load old chat logs.\n')
     packet = instruction + h.compact(notes) + '\n'
+    if earlier and h.byte_count(packet) > h.PROMPT_LIMIT:
+        del notes['earlier_user_request_unverified']
+        earlier = ''
+        packet = instruction + h.compact(notes) + '\n'
     if h.byte_count(packet) > h.PROMPT_LIMIT:
         raise h.HandoffError('交接包超过大小限制。')
     return {'directory': card['directory'], 'goal': card['title'], 'request': request, 'report': report,
+            'earlierRequest': earlier, 'followUp': follow_up,
             'bytes': h.byte_count(packet), 'packet': packet,
             'stamp': hashlib.sha256(packet.encode('utf-8')).hexdigest()}

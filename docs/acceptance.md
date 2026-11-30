@@ -14,6 +14,23 @@
 python scripts/check_opencode_handoff.py C:\path\to\opencode.exe
 ```
 
+## 只有「继续」时的对照
+
+`--compare-follow-up` 在同一个合成源会话中先提出「检查重复 ID A17，禁止修改文件」，随后只说 `Continue`。来源 Agent 被固定为只回复 `PENDING`，标题不包含任务事实。两个新的 `opencode run` 会话分别收到原始交接包和去掉「此前任务线索」的同一份交接包。检查新会话能否恢复重复 ID 和禁止编辑这两个预设事实；工具权限全关，不执行任务。
+
+```powershell
+python scripts/check_opencode_handoff.py C:\path\to\opencode.exe --compare-follow-up
+```
+
+2026-11-30，用 Windows x64 的 OpenCode `1.19.6` 和本机 Ollama `qwen2.5:7b` 各跑一次：
+
+| 交接包 | 事实命中 | UTF-8 字节 | 输入 token（含缓存读取） | 输出 token |
+| --- | ---: | ---: | ---: | ---: |
+| 不含此前任务线索 | 0/2 | 576 | 303 | 13 |
+| 含一条此前任务线索 | 2/2 | 681 | 328 | 14 |
+
+两组仅差一条任务线索；token 是接收端最后一步报告的 `input + cache.read`，不含源会话，也不等于计费 token。只测了一条合成任务，不是跨项目命中率。添加线索用少量额外输入换取可恢复的事实，没有带入整段历史。
+
 ## 本机记录
 
 采集于 2026-11-27。OpenCode `1.14.21`，Ollama `qwen2.5:7b`。每一列都通过真实 OpenCode CLI 创建独立的新会话，每个场景各跑一次。所有模型工具权限关闭。

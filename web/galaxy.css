@@ -149,7 +149,7 @@
 .review-directory { display: flex; align-items: start; gap: 8px; margin: -3px 0 12px; color: var(--muted); font: 12px/1.5 var(--mono); overflow-wrap: anywhere; }
 .review-directory:has([hidden]) { display: none; }
 #review-next:empty { display: none; }
-#review-report { max-height: 108px; overflow: auto; }
+#review-earlier, #review-report { max-height: 108px; overflow: auto; }
 .review-block { border-top: 1px solid var(--line); padding: 12px 0; }
 .review-block h3 svg { color: var(--accent); width: 15px; }
 .review-block header > span { color: var(--muted); font: 11px var(--mono); }

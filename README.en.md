@@ -8,7 +8,7 @@
 
 ## Try it
 
-**Windows x64:** [Download the portable ZIP](https://github.com/wxy133/mega-working/releases/download/v0.3.0/megaworking-windows-x64.zip), extract it, and double-click `megaworking.cmd`. The map opens in your browser; close the command window to stop it. No separate Python or Git install is needed for the map. Install and sign into your target agent separately. [Release notes and checksum](https://github.com/wxy133/mega-working/releases/tag/v0.3.0).
+**Windows x64:** [Download the portable ZIP](https://github.com/wxy133/mega-working/releases/download/v0.3.1/megaworking-windows-x64.zip), extract it, and double-click `megaworking.cmd`. The map opens in your browser; close the command window to stop it. No separate Python or Git install is needed for the map. Install and sign into your target agent separately. [Release notes and checksum](https://github.com/wxy133/mega-working/releases/tag/v0.3.1).
 
 To run from source, use Python 3.10+ and either clone or download the source. No Python packages or API keys are needed. Git enriches the handoff when present and is required by the separate Git checkpoint CLI.
 
@@ -43,5 +43,7 @@ When you prepare a handoff, megaworking looks for three independent requests of 
 ## What gets transferred
 
 Only a bounded task packet, up to 6,000 UTF-8 bytes. The source chat is not moved or closed. The local service does not call a model to prepare a handoff or automatically send it to a browser chat. The selected agent uses its own account when you start a new session.
+
+If the last request is only "continue" or "keep going", the preview can include one recent earlier request as unverified task evidence. The service stays within the selected session, stops at known compaction boundaries, and drops the optional excerpt if it would exceed the packet budget.
 
 Want to improve an adapter or share a reproducible test? See the [contribution guide](CONTRIBUTING.md). The original code and documentation use the [MIT license](LICENSE).

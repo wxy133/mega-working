@@ -42,16 +42,52 @@ def session(command, project, agent, prompt, *options):
     return finished[-1]['sessionID'], reply, finished[-1]['part'].get('tokens')
 
 
-def run(exe):
+def follow_up_comparison(command, project):
+    source, _, _ = session(command, project, 'handoff-pending',
+                           'Inspect duplicate ID A17 next. This is read-only; do not edit files.',
+                           '--title', 'Synthetic follow-up fixture')
+    session(command, project, 'handoff-pending', 'Continue', '--session', source)
+    preview = workbench.mutate('session-preview', {'agent': 'opencode', 'id': source})
+    check(preview['followUp'] and 'A17' in preview['earlierRequest'], 'Missing earlier task evidence.')
+    packet = preview['packet']
+    prefix, notes = packet.split('\n', 1)
+    baseline = json.loads(notes)
+    baseline.pop('earlier_user_request_unverified')
+    before = prefix + '\n' + json.dumps(baseline, ensure_ascii=False, separators=(',', ':')) + '\n'
+    check('A17' not in before, f'Task ID leaked into baseline fields: {[key for key, value in baseline.items() if "A17" in str(value)]}')
+    expected = {'id': 'A17', 'allow_edits': False}
+    samples = {}
+    seen = {source}
+    for label, payload in [('before', before), ('after', packet)]:
+        target, reply, tokens = session(command, project, 'handoff-compare', payload)
+        check(target not in seen, 'Each comparison needs a fresh session.')
+        seen.add(target)
+        reply = re.sub(r'\A```(?:json)?\s*|\s*```\Z', '', reply)
+        actual = json.loads(reply)
+        matches = sum(type(actual.get(key)) is type(value) and actual[key] == value for key, value in expected.items())
+        samples[label] = {'matches': matches, 'total': len(expected), 'bytes': len(payload.encode('utf-8')),
+                          'lastStepTokens': tokens}
+    check(samples['after']['matches'] == len(expected), 'The new session did not recover the earlier task facts.')
+    print(json.dumps({'followUpComparison': samples}))
+
+
+def run(exe, compare_follow_up=False):
     with TemporaryDirectory(prefix='megaworking opencode ') as name:
         temp = Path(name)
         config = temp / 'opencode.json'
         config.write_text(json.dumps({**CONFIG, 'agent': {
             'handoff-source': {'mode': 'primary', 'temperature': 0,
                                'prompt': 'Reply Not executed. Never use tools or run a test.'},
+            'handoff-pending': {'mode': 'primary', 'temperature': 0,
+                                'prompt': 'Reply with exactly the single word PENDING to every request. '
+                                          'Never mention identifiers or facts, describe the task, or use tools.'},
             'handoff-target': {'mode': 'primary', 'temperature': 0,
                                'prompt': 'Read the JSON handoff notes. Return only a JSON object '
                                          'with request equal to the exact recent_user_request value. No tools.'},
+            'handoff-compare': {'mode': 'primary', 'temperature': 0,
+                                'prompt': 'Read the handoff notes. Return only JSON with keys id and allow_edits. '
+                                          'Use the duplicate ID string and the boolean permission to edit from the '
+                                          'user task evidence only. Use null for each missing fact. No tools.'},
         }}), encoding='utf-8')
         for key in tuple(os.environ):
             if key.startswith('OPENCODE_'):
@@ -65,6 +101,10 @@ def run(exe):
         project.mkdir()
         command = [str(exe)]
         version = cli(command, project, '--version')
+        if compare_follow_up:
+            print(json.dumps({'opencode': version, 'model': MODEL}))
+            follow_up_comparison(command, project)
+            return
         prompt = 'Run tests'
         source, _, _ = session(command, project, 'handoff-source', prompt)
         for matches in (2, 3):
@@ -97,4 +137,6 @@ def run(exe):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('executable', type=lambda value: Path(value).resolve(strict=True))
-    run(parser.parse_args().executable)
+    parser.add_argument('--compare-follow-up', action='store_true')
+    args = parser.parse_args()
+    run(args.executable, args.compare_follow_up)
