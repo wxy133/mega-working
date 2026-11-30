@@ -1,26 +1,37 @@
 (() => {
+  const hostedDemo = location.protocol !== 'http:' || location.hostname !== '127.0.0.1' || location.pathname !== '/';
+  const requested = new URLSearchParams(location.search).get('lang');
+  const english = hostedDemo && (requested === 'en' || (requested !== 'zh' && !/^zh(?:-|$)/i.test(navigator.language)));
+  const copy = (zh, en) => english ? en : zh;
   const agents = {
-    codex: { name: 'Codex', demoState: '可接续', demoQuota: '演示账号余量 · 68%', localQuota: '账号额度尚未接入' },
-    opencode: { name: 'OpenCode', demoState: '可接续', demoQuota: '额度取决于模型供应商', localQuota: '账号额度取决于供应商' },
-    trae: { name: 'Trae', demoState: '可接续', demoQuota: '账号余额在 Trae 查看', localQuota: '账号余额在 Trae 查看' },
+    codex: { name: 'Codex', demoQuota: copy('演示账号余量 · 68%', 'Demo quota · 68% left'), localQuota: '账号额度尚未接入' },
+    opencode: { name: 'OpenCode', demoQuota: copy('额度取决于模型供应商', 'Quota depends on the provider'), localQuota: '账号额度取决于供应商' },
+    trae: { name: 'Trae', demoQuota: copy('账号余额在 Trae 查看', 'Check quota in Trae'), localQuota: '账号余额在 Trae 查看' },
   };
   const baseIds = ['codex', 'opencode', 'trae'];
   const demo = {
     codex: [
-      { id: 'test-handoff', goal: '修复交接包的校验测试', next: '先运行交接包的测试套件，再定位失败用例。', time: '14:32', branch: 'fix/checkpoint', hits: ['test-01', 'test-02', 'test-03'] },
-      { id: 'import-draft', goal: '整理导入草稿的边界', next: '为缺少下一步的输入补一个用例。', time: '11:08', branch: 'main', hits: [] },
-      { id: 'read-repo', goal: '核对工作区基线', next: '确认当前分支与未提交的变更。', time: '昨天', branch: 'main', hits: [] },
+      { id: 'test-handoff', goal: copy('修复交接包的校验测试', 'Fix handoff validation tests'),
+        next: copy('先运行交接包的测试套件，再定位失败用例。', 'Run the handoff test suite, then inspect the failing cases.'), time: '14:32', branch: 'fix/checkpoint', hits: ['test-01', 'test-02', 'test-03'] },
+      { id: 'import-draft', goal: copy('整理导入草稿的边界', 'Check draft import edge cases'),
+        next: copy('为缺少下一步的输入补一个用例。', 'Add a test for input with no next step.'), time: '11:08', branch: 'main', hits: [] },
+      { id: 'read-repo', goal: copy('核对工作区基线', 'Check the working tree'),
+        next: copy('确认当前分支与未提交的变更。', 'Verify the current branch and uncommitted changes.'), time: copy('昨天', 'Yesterday'), branch: 'main', hits: [] },
     ],
     opencode: [
-      { id: 'regression', goal: '验证新会话启动流程', next: '检查以目标工作目录启动时的配置。', time: '13:46', branch: 'test/launch', hits: ['test-01', 'test-02'] },
-      { id: 'limit', goal: '核对载荷预算边界', next: '对比 5,999 B 与 6,000 B 的检查点。', time: '昨天', branch: 'main', hits: [] },
+      { id: 'regression', goal: copy('验证新会话启动流程', 'Verify new session launch'),
+        next: copy('检查以目标工作目录启动时的配置。', 'Check the startup settings in the target folder.'), time: '13:46', branch: 'test/launch', hits: ['test-01', 'test-02'] },
+      { id: 'limit', goal: copy('核对载荷预算边界', 'Check the handoff size limit'),
+        next: copy('对比 5,999 B 与 6,000 B 的检查点。', 'Compare 5,999 B and 6,000 B checkpoints.'), time: copy('昨天', 'Yesterday'), branch: 'main', hits: [] },
     ],
     trae: [
-      { id: 'ui-labels', goal: '检查设置页的交互文案', next: '逐项比对错误、空白和已完成状态。', time: '10:25', branch: 'ui/copy', hits: [] },
+      { id: 'ui-labels', goal: copy('检查设置页的交互文案', 'Review settings copy'),
+        next: copy('逐项比对错误、空白和已完成状态。', 'Review the wording for error, empty, and completed states.'), time: '10:25', branch: 'ui/copy', hits: [] },
     ],
   };
-  const sampleSkill = `---\nname: verify-checkpoint-tests\ndescription: 验证交接包变更时运行已有测试并报告结果。\n---\n\n1. 从当前工作目录找到交接包测试。\n2. 运行相关用例，记录成功、失败或阻塞。\n3. 只报告真实结果，不把未运行的检查标为通过。`;
-  const hostedDemo = location.protocol !== 'http:' || location.hostname !== '127.0.0.1' || location.pathname !== '/';
+  const sampleSkill = copy(
+    `---\nname: verify-checkpoint-tests\ndescription: 验证交接包变更时运行已有测试并报告结果。\n---\n\n1. 从当前工作目录找到交接包测试。\n2. 运行相关用例，记录成功、失败或阻塞。\n3. 只报告真实结果，不把未运行的检查标为通过。`,
+    `---\nname: verify-checkpoint-tests\ndescription: Run the existing tests when changing the handoff packet.\n---\n\n1. Find the handoff tests in the current working directory.\n2. Run the relevant cases and record passes, failures, and blockers.\n3. Do not mark checks you did not run as passed.`);
   const mode = hostedDemo || preference('galaxy-mode') === 'demo' ? 'demo' : 'local';
   const graph = { mode, found: null, scanning: false, sessions: new Map(),
     fault: false, drawer: mode === 'demo' ? 'codex' : null, selected: null, drag: null, review: null, ignoreClick: false };
@@ -39,6 +50,33 @@
   let ghostTimer;
   let pulseTimer;
   let delivery;
+
+  function configureDemo() {
+    const language = $('demo-language');
+    const switchURL = new URL(location.href);
+    switchURL.searchParams.set('lang', copy('en', 'zh'));
+    language.href = switchURL.href;
+    language.lang = language.hreflang = copy('en', 'zh-CN');
+    language.textContent = copy('English', '中文');
+    language.setAttribute('aria-label', copy('Switch to English', '切换为中文'));
+    $('demo-actions').hidden = false;
+    $('galaxy-tools').hidden = true;
+    if (!english) return;
+    document.documentElement.lang = 'en';
+    document.querySelector('meta[name="description"]').content = 'Drag a session between coding agents in the megaworking demo.';
+    document.querySelector('.brand').setAttribute('aria-label', 'megaworking agent map');
+    $('demo-install').href = 'https://github.com/wxy133/mega-working/blob/main/README.en.md#try-it';
+    $('galaxy-map').setAttribute('aria-label', 'Coding agent map');
+    for (const [id, text] of Object.entries({
+      'demo-install-label': 'Run locally', 'galaxy-heading': 'Agent Map', 'map-label': 'Handoff orbit',
+      'drawer-privacy': 'Task state only', 'review-title': 'Review handoff', 'review-target-label': 'Target agent',
+      'review-packet-label': 'Handoff packet', 'review-packet-summary': 'View packet text', 'review-skill-label': 'Skill draft',
+    })) set(id, text);
+    for (const [id, label] of [['drawer-close', 'Close sessions'], ['review-close', 'Cancel handoff']]) {
+      $(id).title = label;
+      $(id).setAttribute('aria-label', label);
+    }
+  }
 
   function visibleIds() {
     return graph.mode === 'demo' ? baseIds : [...baseIds,
@@ -110,7 +148,7 @@
       trigger.setAttribute('aria-describedby', `orbit-quota-${id}`);
       const orbit = node('span', null, 'map-mark');
       orbit.append(mark(id), node('span', null, 'map-echo'));
-      const label = graph.mode === 'demo' ? actor.demoState :
+      const label = graph.mode === 'demo' ? copy('可接续', 'Ready') :
         graph.scanning ? '检测中' : graph.found ? graph.found[id] ? '已检测到' : '未检测到' : '未检测';
       trigger.append(orbit, node('span', nameOf(id), 'agent-name'), node('span', label, 'agent-state'));
       trigger.addEventListener('click', () => selectDrawer(graph.drawer === id ? null : id));
@@ -167,12 +205,12 @@
     const adapter = graph.sessions.get(source);
     $('drawer-icon').replaceChildren(mark(source));
     set('drawer-title', nameOf(source));
-    set('drawer-subtitle', isDemo ? '演示会话' : captured ? '手动导入的检查点' : '本机会话');
-    set('drawer-label', captured ? '检查点' : '会话');
+    set('drawer-subtitle', isDemo ? copy('演示会话', 'Sample sessions') : captured ? '手动导入的检查点' : '本机会话');
+    set('drawer-label', captured ? '检查点' : copy('会话', 'Sessions'));
     set('drawer-count', String(items.length).padStart(2, '0'));
     if (!items.length) {
       const empty = node('div', null, 'drawer-empty');
-      empty.append(node('p', isDemo ? '暂无演示会话' : !canRead(source) ?
+      empty.append(node('p', isDemo ? copy('暂无演示会话', 'No sample sessions') : !canRead(source) ?
         (launchers[source] ? '仅接收交接，未读取本机会话' : '会话暂未接入 · 可复制交接包') :
         !adapter || adapter.loading ? '正在查找记录…' : adapter.error || (captured ? '暂无 Trae 检查点' : '暂无可交接的会话')));
       if (captured && !adapter?.loading) empty.append(checkpointGuide());
@@ -193,8 +231,8 @@
       handle.append(glyph('grip-vertical'), text);
       const action = node('button', null, 'galaxy-icon-button');
       action.type = 'button';
-      action.title = '选择交接目标';
-      action.setAttribute('aria-label', `交接：${item.goal}`);
+      action.title = copy('选择交接目标', 'Choose target agent');
+      action.setAttribute('aria-label', copy(`交接：${item.goal}`, `Hand off: ${item.goal}`));
       action.append(glyph('arrow-right'));
       handle.addEventListener('pointerdown', event => beginDrag(event, source, item, row));
       handle.addEventListener('lostpointercapture', event => {
@@ -216,8 +254,8 @@
     $('galaxy-refresh').hidden = isDemo;
     $('galaxy-refresh').disabled = graph.scanning;
     $('map-mode').dataset.mode = graph.mode;
-    $('map-mode').replaceChildren(node('i'), document.createTextNode(hostedDemo ? '在线演示' : isDemo ? '演示数据' : '本机探测'));
-    set('map-count', isDemo ? `${count} 个演示节点` : graph.scanning ? '正在检测工具' : graph.fault ? '检测失败' : `${count} 个已检测工具`);
+    $('map-mode').replaceChildren(node('i'), document.createTextNode(hostedDemo ? copy('在线演示', 'Live demo') : isDemo ? '演示数据' : '本机探测'));
+    set('map-count', isDemo ? copy(`${count} 个演示节点`, `${count} demo agents`) : graph.scanning ? '正在检测工具' : graph.fault ? '检测失败' : `${count} 个已检测工具`);
     drawNodes();
     renderDrawer();
   }
@@ -322,7 +360,7 @@
     drag.target = target;
     ghost.dataset.agent = flight.dataset.agent = target || drag.source;
     ghost.dataset.locked = String(Boolean(target));
-    status(target ? `松开预览 · ${nameOf(target)}` : '选择目标节点');
+    status(target ? copy(`松开预览 · ${nameOf(target)}`, `Release to preview · ${nameOf(target)}`) : copy('选择目标节点', 'Choose a target agent'));
   }
 
   function paintDrag(drag) {
@@ -383,7 +421,7 @@
     plot.dataset.link = 'done';
     if (target) {
       ghost.hidden = true;
-      status(`待确认 · ${nameOf(target)}`);
+      status(copy(`待确认 · ${nameOf(target)}`, `Awaiting confirmation · ${nameOf(target)}`));
       openReview(drag.source, drag.item, target, drag.row);
     } else if (!reduced.matches) {
       const origin = rowOrigin(drag.row) || { x: drag.x, y: drag.y };
@@ -393,7 +431,7 @@
     } else {
       ghost.hidden = true;
     }
-    if (!target) status('未交接');
+    if (!target) status(copy('未交接', 'Not handed off'));
   }
 
   async function openReview(source, item, chosen, row) {
@@ -402,17 +440,19 @@
     if (popup.open) return;
     graph.selected = item.id;
     for (const row of $('drawer-rows').children) row.dataset.selected = String(row.dataset.row === item.id);
-    const packet = isDemo ? `# 工作交接\n\n任务：${item.goal}\n分支：${item.branch}\n下一步：${item.next}\n` : '';
+    const next = copy(`下一步：${item.next}`, `Next: ${item.next}`);
+    const packet = isDemo ? copy(`# 工作交接\n\n任务：${item.goal}\n分支：${item.branch}\n${next}\n`,
+      `# Work handoff\n\nTask: ${item.goal}\nBranch: ${item.branch}\n${next}\n`) : '';
     const hits = isDemo ? new Set(item.hits).size : 0;
     $('review-skill-list').replaceChildren();
     const review = graph.review = { isDemo, packet, row, confirmed: false,
       busy: false, preparing: !isDemo, error: '', skillStatus: '', ref: { agent: source, id: item.id },
       skills: isDemo ? { best: hits, threshold: 3, items: hits >= 3 ?
-        [{ title: '运行检查点测试', count: hits, text: sampleSkill, state: 'demo' }] : [] } : null };
-    set('review-mode', isDemo ? '交接预览 / 演示' : '交接预览 / 本机');
+        [{ title: copy('运行检查点测试', 'Run checkpoint tests'), count: hits, text: sampleSkill, state: 'demo' }] : [] } : null };
+    set('review-mode', isDemo ? copy('交接预览 / 演示', 'Demo handoff') : '交接预览 / 本机');
     set('review-source', nameOf(source));
     set('review-goal', item.goal);
-    set('review-next', isDemo ? `下一步：${item.next}` : '');
+    set('review-next', isDemo ? next : '');
     message('review-directory', item.directory || '');
     message('review-report', '');
     $('review-packet-details').hidden = !packet;
@@ -465,16 +505,17 @@
     const items = skills?.items || [];
     const list = $('review-skill-list');
     const opened = new Set([...list.querySelectorAll('details[open]')].map(item => item.dataset.key));
-    set('review-evidence', skills ? `${skills.best} / ${skills.threshold} 次` : '');
+    const evidence = skills ? `${skills.best} / ${skills.threshold}` : '';
+    set('review-evidence', skills ? copy(`${evidence} 次`, `${evidence} matches`) : '');
     set('review-skill-state', !isDemo && review.ref.agent === 'trae' ? '手动检查点不包含重复任务证据。' : review.skillStatus || (items.length ?
-      isDemo ? '演示草稿，不会写入文件。' : `${items.length} 项重复任务，不计入交接包。` : review.preparing ?
-        '正在检查近期重复任务…' : review.error ? '' : '没有任务达到生成草稿的次数。'));
+      isDemo ? copy('演示草稿，不会写入文件。', 'Sample draft only. No files will change.') : `${items.length} 项重复任务，不计入交接包。` : review.preparing ?
+        '正在检查近期重复任务…' : review.error ? '' : copy('没有任务达到生成草稿的次数。', 'No task repeated enough to draft a Skill.')));
     list.replaceChildren(...items.map(item => {
       const details = node('details', null, 'review-skill');
       details.dataset.key = item.key || '';
       details.open = opened.has(details.dataset.key);
       const label = item.state === 'existing' ? ' · 已有 Skill' : item.state === 'blocked' ? ' · 路径不可写' : '';
-      details.append(node('summary', `${item.title} · ${item.count} 次${label}`));
+      details.append(node('summary', `${item.title} · ${copy(`${item.count} 次`, `${item.count} matches`)}${label}`));
       if (item.path) {
         const path = node('p', item.path, 'review-skill-path');
         path.title = skills.directory;
@@ -531,7 +572,7 @@
   function fillTargets(review, chosen) {
     const select = $('review-target');
     const source = review.ref.agent;
-    const option = id => new Option(nameOf(id) + (id === source ? '（干净新会话）' : '') +
+    const option = id => new Option(nameOf(id) + (id === source ? copy('（干净新会话）', ' (fresh session)') : '') +
       (review.isDemo ? '' : ` · ${handoffMode(id)}`), id);
     const local = review.isDemo ? baseIds : visibleIds();
     const group = (label, keys) => {
@@ -601,10 +642,10 @@
     recheck.hidden = review.isDemo || !(state === 'not-found' || state === 'unsupported-launcher' || graph.fault || review.actionError);
     recheck.disabled = waiting || review.busy;
     $('review-copy').hidden = !launchable;
-    set('review-commit', review.isDemo ? '完成演示' : paste ? '复制并启动' :
+    set('review-commit', review.isDemo ? copy('完成演示', 'Finish demo') : paste ? '复制并启动' :
       launchable ? '启动新会话' : copied ? '再次复制' : '复制交接包');
     set('review-note', review.error || (review.preparing ? '正在整理本机交接包…' : waiting ? '正在检测启动方式…' :
-      review.actionError || (review.isDemo ? '不启动 Agent，不写入文件。' : paste ? '在原目录启动，请在新会话里粘贴。' :
+      review.actionError || (review.isDemo ? copy('不启动 Agent，不写入文件。', 'No agent will start and no files will change.') : paste ? '在原目录启动，请在新会话里粘贴。' :
         launchable ? '在原目录启动；原会话不变。' : copied ? '已复制。打开网页后粘贴到新会话。' :
           !web.hidden ? '只复制，不会自动上传或访问本机目录。' : graph.fault ? '检测失败，仍可复制交接包。' :
             state === 'not-found' ? '未找到 CLI。可以安装后重新检测，或先复制交接包。' :
@@ -644,7 +685,7 @@
       return;
     }
     $('galaxy-review').close();
-    status(`${review.isDemo ? '演示完成' : paste ? '已复制，请在新会话粘贴' :
+    status(`${review.isDemo ? copy('演示完成', 'Demo complete') : paste ? '已复制，请在新会话粘贴' :
       launch ? '已请求启动' : '交接包已复制'} · ${nameOf(target)}`);
     if (review.isDemo || launch) playDelivery(review, target);
   }
@@ -736,7 +777,7 @@
   });
   $('galaxy-review').addEventListener('cancel', event => { if (graph.review?.busy) event.preventDefault(); });
   $('galaxy-review').addEventListener('close', () => {
-    if (!graph.review?.confirmed) status('未交接');
+    if (!graph.review?.confirmed) status(copy('未交接', 'Not handed off'));
     graph.review = null;
   });
   window.addEventListener('pointermove', moveDrag, { passive: false });
@@ -747,8 +788,7 @@
     if (graph.drag) endDrag(null);
     else if (!document.querySelector('dialog[open]') && graph.drawer) closeDrawer();
   });
-  $('demo-install').hidden = !hostedDemo;
-  $('galaxy-tools').hidden = hostedDemo;
+  if (hostedDemo) configureDemo();
   render();
   if (graph.mode === 'local') discover();
 })();

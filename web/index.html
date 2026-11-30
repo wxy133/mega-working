@@ -16,7 +16,10 @@
   <header class="top">
     <div class="top-inner">
       <a class="brand" href="#galaxy" aria-label="megaworking 星图"><img src="./icon.svg" alt="" width="32" height="32">megaworking</a>
-      <a id="demo-install" class="button neutral" href="https://github.com/wxy133/mega-working#快速开始" hidden>在本机使用<svg aria-hidden="true"><use href="./icons.svg#arrow-right"/></svg></a>
+      <div class="demo-actions" id="demo-actions" hidden>
+        <a id="demo-language" class="button neutral"></a>
+        <a id="demo-install" class="button neutral" href="https://github.com/wxy133/mega-working#quick-start"><span id="demo-install-label">在本机使用</span><svg aria-hidden="true"><use href="./icons.svg#arrow-right"/></svg></a>
+      </div>
     </div>
   </header>
   <main>
@@ -30,7 +33,7 @@
         </div>
       </header>
       <section class="galaxy-map" id="galaxy-map" aria-label="Agent 工具图谱">
-        <header class="map-top"><span><svg><use href="./icons.svg#orbit"/></svg>交接轨道</span><span class="map-mode" id="map-mode" data-mode="local"><i></i>本机探测</span></header>
+        <header class="map-top"><span><svg><use href="./icons.svg#orbit"/></svg><span id="map-label">交接轨道</span></span><span class="map-mode" id="map-mode" data-mode="local"><i></i>本机探测</span></header>
         <div class="map-plot" id="map-plot">
           <svg class="map-flight" id="map-flight" aria-hidden="true"><path class="map-route" id="map-route"/><path class="map-link" id="map-link" pathLength="100"/></svg>
           <span class="map-signal" id="map-signal" aria-hidden="true" hidden></span>
@@ -58,7 +61,7 @@
             <aside class="galaxy-drawer" id="galaxy-drawer" aria-labelledby="drawer-title" hidden>
               <header class="drawer-top"><span class="drawer-agent-icon" id="drawer-icon"></span><div><h2 id="drawer-title">Codex</h2><p id="drawer-subtitle">本机会话</p></div><button type="button" id="drawer-close" class="galaxy-icon-button" title="关闭会话列表" aria-label="关闭会话列表"><svg><use href="./icons.svg#x"/></svg></button></header>
               <div class="drawer-body"><div class="drawer-meta"><span id="drawer-label">会话</span><span id="drawer-count">00</span></div><div id="drawer-rows"></div></div>
-              <footer class="drawer-foot"><svg><use href="./icons.svg#shield-check"/></svg><span>只交接任务状态</span></footer>
+              <footer class="drawer-foot"><svg><use href="./icons.svg#shield-check"/></svg><span id="drawer-privacy">只交接任务状态</span></footer>
             </aside>
           </div>
         </div>
@@ -68,10 +71,10 @@
   </main>
   <dialog id="galaxy-review" aria-labelledby="review-title">
     <header class="review-head"><div><p class="eyebrow" id="review-mode">交接预览</p><h2 id="review-title">准备交接</h2></div><button type="button" id="review-close" class="button text-button" title="取消交接" aria-label="取消交接"><svg><use href="./icons.svg#x"/></svg></button></header>
-    <div class="review-route"><span id="review-source"></span><svg><use href="./icons.svg#arrow-right"/></svg><label><span class="visually-hidden">交接目标</span><select id="review-target"></select></label></div>
+    <div class="review-route"><span id="review-source"></span><svg><use href="./icons.svg#arrow-right"/></svg><label><span class="visually-hidden" id="review-target-label">交接目标</span><select id="review-target"></select></label></div>
     <div class="review-directory"><svg aria-hidden="true"><use href="./icons.svg#folder-git-2"/></svg><span id="review-directory"></span></div>
-    <div class="review-block"><header><h3><svg><use href="./icons.svg#file-text"/></svg>任务交接包</h3><span id="review-bytes"></span></header><p id="review-goal"></p><p id="review-next"></p><p id="review-report" hidden></p><details id="review-packet-details"><summary>查看交接包原文</summary><pre id="review-packet" tabindex="0"></pre></details></div>
-    <div class="review-block"><header><h3><svg><use href="./icons.svg#sparkles"/></svg>Skill 草稿</h3><span id="review-evidence"></span></header><p id="review-skill-state" aria-live="polite"></p><div id="review-skill-list"></div></div>
+    <div class="review-block"><header><h3><svg><use href="./icons.svg#file-text"/></svg><span id="review-packet-label">任务交接包</span></h3><span id="review-bytes"></span></header><p id="review-goal"></p><p id="review-next"></p><p id="review-report" hidden></p><details id="review-packet-details"><summary id="review-packet-summary">查看交接包原文</summary><pre id="review-packet" tabindex="0"></pre></details></div>
+    <div class="review-block"><header><h3><svg><use href="./icons.svg#sparkles"/></svg><span id="review-skill-label">Skill 草稿</span></h3><span id="review-evidence"></span></header><p id="review-skill-state" aria-live="polite"></p><div id="review-skill-list"></div></div>
     <footer class="review-actions"><p id="review-note" aria-live="polite"></p><div><a id="review-docs" class="button neutral" target="_blank" rel="noopener noreferrer" hidden>官方安装<svg aria-hidden="true"><use href="./icons.svg#arrow-right"/></svg></a><button type="button" class="button neutral" id="review-refresh" title="重新检测工具" aria-label="重新检测工具" hidden><svg><use href="./icons.svg#refresh-cw"/></svg></button><a id="review-web" class="button neutral" target="_blank" rel="noopener noreferrer" hidden>打开网页<svg aria-hidden="true"><use href="./icons.svg#arrow-right"/></svg></a><button type="button" class="button neutral" id="review-copy" hidden>复制交接包</button><button type="button" class="button primary" id="review-commit"></button></div></footer>
   </dialog>
   <dialog id="agent-catalog" aria-labelledby="catalog-title">

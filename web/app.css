@@ -20,7 +20,7 @@ svg { width: 17px; height: 17px; flex: none; fill: none; stroke: currentColor; s
 .top { background: #fff; border-bottom: 1px solid var(--line); }
 .top-inner, main { width: min(100% - 64px, 1200px); margin: 0 auto; }
 .top-inner { display: flex; align-items: center; min-height: 61px; }
-#demo-install { margin-left: auto; }
+.demo-actions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
 .brand { display: flex; align-items: center; gap: 8px; font-size: 21px; font-weight: 780; }
 main { flex: 1; padding-bottom: 20px; }
 .eyebrow { font: 700 11px/1.5 var(--mono); color: var(--accent); margin: 0 0 5px; }
