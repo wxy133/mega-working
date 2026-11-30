@@ -17,6 +17,8 @@
 | 星图交互 | [`web/galaxy.js`](web/galaxy.js) 和 [`web/galaxy.css`](web/galaxy.css) | 检查拖放、确认、取消、减弱动态效果 |
 | 效果和兼容性 | [`docs/acceptance.md`](docs/acceptance.md) | 分开记录字节、token、预设事实与下一步命中 |
 
+Windows 便携包只包含显式列出的文件和固定版本的 CPython。维护者可用 `python scripts/package_windows.py output/megaworking-windows-x64.zip` 构建，再用 `python scripts/smoke_portable.py output/megaworking-windows-x64.zip` 验证。构建脚本会验证上游运行时 SHA-256 并打印产物的 SHA-256。Windows CI 运行同一套命令。
+
 新增适配器应明确区分「可读来源」「可启动接收」和「仅复制」。不读取凭据、不复制完整会话、不把交接文本拼进 shell 命令；执行前保留用户确认。请只使用合成或脱敏证据，不上传私有路径、对话、账号信息或未公开代码。
 
 **English:** Fork the repository, open a branch, and run `python -m unittest discover -s tests -v` before opening a PR. Include the OS and agent version, what was tested, and what remains unverified. Use synthetic fixtures rather than real chat logs.

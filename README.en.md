@@ -8,7 +8,9 @@
 
 ## Try it
 
-Install Python 3.10+ and Git. No Python packages or API keys are needed for the demo.
+**Windows x64:** [Download the portable ZIP](https://github.com/wxy133/mega-working/releases/download/v0.3.0/megaworking-windows-x64.zip), extract it, and double-click `megaworking.cmd`. The map opens in your browser; close the command window to stop it. No separate Python or Git install is needed for the map. Install and sign into your target agent separately. [Release notes and checksum](https://github.com/wxy133/mega-working/releases/tag/v0.3.0).
+
+To run from source, use Python 3.10+ and either clone or download the source. No Python packages or API keys are needed. Git enriches the handoff when present and is required by the separate Git checkpoint CLI.
 
 ```powershell
 git clone https://github.com/wxy133/mega-working.git

@@ -29,3 +29,8 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - run: python -m unittest discover -s tests -v
+      - name: Verify Windows portable ZIP without system tools
+        if: runner.os == 'Windows'
+        run: |
+          python scripts/package_windows.py output/megaworking-windows-x64.zip
+          python scripts/smoke_portable.py output/megaworking-windows-x64.zip

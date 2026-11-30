@@ -34,7 +34,9 @@
 
 ## 快速开始
 
-需要 **Python 3.10+、Git**。星图不需要安装 Python 依赖或提供 API 密钥。自动启动接手方目前支持 Windows，目标 CLI 的登录和模型配置由对应工具管理。
+**Windows x64：** [下载便携 ZIP](https://github.com/wxy133/mega-working/releases/download/v0.3.0/megaworking-windows-x64.zip)，解压后双击 `megaworking.cmd`。星图在浏览器打开，关闭命令窗口即可停止。不需要安装 Python 或 Git；接收交接的 Agent CLI 仍需自行安装和登录。[发行说明与校验值](https://github.com/wxy133/mega-working/releases/tag/v0.3.0)。
+
+从源码运行需要 **Python 3.10+**，不需要装 Python 包或提供 API 密钥。以下用 Git 获取源码，也可以在 GitHub 下载源码 ZIP。Git 可用时会补充项目信息；只有独立的 Git 检查点 CLI 把 Git 作为必需项。
 
 ```powershell
 git clone https://github.com/wxy133/mega-working.git
@@ -48,7 +50,7 @@ cd mega-working
 2. 把卡片拖到目标 Agent，或点击卡片箭头打开预览。核对识别的目录、简短任务线索和载荷大小。来源和目标可以相同。
 3. 确认后，支持的 CLI 在 Windows 上从原目录启动新会话。目标还没安装，或只能使用网页时，从同一个预览选择复制交接包。
 
-界面默认监听 `127.0.0.1:8765`；端口冲突时用 `ui --port 8770`。`Ctrl+C` 停止；`--no-browser` 只启动服务。
+便携版双击启动时自动选一个空闲的本机端口。从命令行运行 `ui` 时默认监听 `127.0.0.1:8765`，也可以指定 `ui --port 8770`。`Ctrl+C` 停止；`--no-browser` 只启动服务。
 
 <a id="compatibility"></a>
 
