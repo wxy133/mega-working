@@ -1,0 +1,28 @@
+name: "Agent integration / 工具接入"
+description: "Propose an adapter or report a supported installation variant"
+labels: [integration]
+body:
+  - type: input
+    id: tool
+    attributes:
+      label: "Agent, version and OS / 工具、版本和系统"
+    validations:
+      required: true
+  - type: dropdown
+    id: direction
+    attributes:
+      label: "Handoff capability / 交接方向"
+      options:
+        - Receive in a new session
+        - Read local sessions
+        - Both
+        - Clipboard only
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: "Official docs or synthetic fixture / 官方文档或合成样例"
+      description: "Do not post your real session store, credentials, or private code."
+    validations:
+      required: true

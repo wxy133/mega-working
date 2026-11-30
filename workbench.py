@@ -1,0 +1,212 @@
+"""Loopback workbench for the same checkpoints used by the CLI."""
+
+import csv
+import json
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import os
+from pathlib import Path
+import sqlite3
+import subprocess
+import threading
+import webbrowser
+
+import agent_sessions
+import agent_tools
+import handoff as h
+import routines
+
+
+WEB = h.APP.parent / "web"
+REPORT = h.APP.parent / "benchmarks" / "results.json"
+STATIC = {"/": (WEB / "index.html", "text/html; charset=utf-8"),
+          "/app.css": (WEB / "app.css", "text/css; charset=utf-8"),
+          "/app.js": (WEB / "app.js", "text/javascript; charset=utf-8"),
+          "/galaxy.css": (WEB / "galaxy.css", "text/css; charset=utf-8"),
+          "/galaxy.js": (WEB / "galaxy.js", "text/javascript; charset=utf-8"),
+          "/agent-codex.png": (WEB / "agent-codex.png", "image/png"),
+          "/agent-trae.png": (WEB / "agent-trae.png", "image/png"),
+          "/icons.svg": (WEB / "icons.svg", "image/svg+xml"),
+          "/icon.svg": (h.APP.parent / "assets" / "handoff-icon.svg", "image/svg+xml")}
+
+
+def discover_agents():
+    agents = {key: agent_tools.probe(key)[0] for key, tool in agent_tools.TOOLS.items() if tool.kind == "cli"}
+    agents["trae"] = False
+    if os.name != "nt":
+        return agents
+    import winreg
+
+    uninstall = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall"
+    for hive in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE):
+        for view in (winreg.KEY_WOW64_64KEY, winreg.KEY_WOW64_32KEY):
+            try:
+                with winreg.OpenKey(hive, uninstall, 0, winreg.KEY_READ | view) as key:
+                    for index in range(winreg.QueryInfoKey(key)[0]):
+                        try:
+                            with winreg.OpenKey(key, winreg.EnumKey(key, index)) as entry:
+                                name = winreg.QueryValueEx(entry, "DisplayName")[0].strip().casefold()
+                                if name in {"trae", "trae cn"}:
+                                    agents["trae"] = True
+                                    return agents
+                        except (OSError, AttributeError):
+                            continue
+            except OSError:
+                continue
+    try:
+        tasklist = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / "tasklist.exe"
+        result = subprocess.run([str(tasklist), "/FO", "CSV", "/NH"], capture_output=True,
+                                text=True, errors="replace", timeout=4, creationflags=subprocess.CREATE_NO_WINDOW)
+        agents["trae"] = any(row and row[0].casefold() in {"trae.exe", "trae cn.exe"}
+                            for row in csv.reader(result.stdout.splitlines()))
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+    return agents
+
+
+def describe(root, state, current):
+    packet = h.build_prompt(state, current) + "\n" if state["task"] else ""
+    return {"root": str(root), "task": h.draft(state, False), "pins": state["pins"],
+            "source": state.get("source", "manual"), "savedAt": state.get("saved_at"),
+            "git": current, "packet": packet, "bytes": h.byte_count(packet)}
+
+
+def launch(root, state, target):
+    if os.name != "nt":
+        raise h.HandoffError("此系统请复制交接包，在目标工具的新会话中提交。")
+    subprocess.Popen(h.target_args(state, target), cwd=root, creationflags=subprocess.CREATE_NEW_CONSOLE)
+
+
+def launch_session(preview, target):
+    if os.name != "nt":
+        raise h.HandoffError("此系统请复制交接包，在目标工具的新会话中提交。")
+    args = agent_tools.launch_args(target, preview["packet"])
+    subprocess.Popen(args, cwd=preview["directory"], creationflags=subprocess.CREATE_NEW_CONSOLE, shell=False)
+
+
+def mutate(action, data):
+    if action == "sessions":
+        return agent_sessions.list_sessions(data.get("agent"))
+    if action in {"session-preview", "session-launch"}:
+        preview = agent_sessions.prepare(data.get("agent"), data.get("id"))
+        if action == "session-preview":
+            return preview
+        if not agent_tools.supports_launch(data.get("target")):
+            raise h.HandoffError("请选择支持自动启动的目标。")
+        if preview["stamp"] != data.get("stamp"):
+            raise h.HandoffError("会话或工作区状态已更新，请关闭预览后重新拖放。")
+        launch_session(preview, data["target"])
+        return {"launched": True}
+    directory = data.get("root")
+    if not isinstance(directory, str) or not Path(directory).is_absolute() or not Path(directory).is_dir():
+        raise h.HandoffError("请输入本机 Git 工作目录的绝对路径。")
+    root = h.workspace(Path(directory))
+    if action == "routines":
+        return routines.status(root)
+    if action == "routine-tool":
+        routines.configure(root, data.get("tool"), data.get("enabled"))
+        return routines.status(root)
+    if action == "routine-ignore":
+        routines.ignore(root, data.get("key"), data.get("ignored"))
+        return routines.status(root)
+    current = h.snapshot(root)
+    path = h.location(root)
+    if action == "open":
+        return describe(root, h.load(path), current)
+    if action == "launch":
+        target = data.get("target")
+        base = data.get("base")
+        if target not in h.TARGETS or type(base) is not int:
+            raise h.HandoffError("请选择支持的目标和已保存的版本。")
+        state = h.load(path)
+        h.task_required(state, base)
+        launch(root, state, target)
+        return {"launched": True}
+    source, task, pins = data.get("source"), data.get("task"), data.get("pins")
+    if source not in h.SOURCES or not isinstance(task, dict) or not isinstance(pins, list):
+        raise h.HandoffError("检查点格式不正确。")
+    if action == "preview":
+        state = h.checkpoint_update(h.load(path), task, source, False, current, pins)
+        return describe(root, {**state, "revision": state["revision"] + 1}, current)
+    with h.locked(path):
+        state = h.checkpoint_update(h.load(path), task, source, False, current, pins)
+        h.store(path, state)
+    return describe(root, state, current)
+
+
+class Handler(BaseHTTPRequestHandler):
+    def send_body(self, status, mime, body):
+        self.send_response(status)
+        self.send_header("Content-Type", mime)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Content-Security-Policy",
+                         "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def send_json(self, payload, status=200):
+        self.send_body(status, "application/json; charset=utf-8", h.compact(payload).encode("utf-8"))
+
+    def valid_host(self):
+        return self.headers.get_all("Host") == [f"127.0.0.1:{self.server.server_port}"]
+
+    def do_GET(self):
+        if not self.valid_host():
+            return self.send_json({"error": "Invalid host"}, 403)
+        if self.path in STATIC:
+            path, mime = STATIC[self.path]
+            return self.send_body(200, mime, path.read_bytes())
+        if self.path == "/api/boot":
+            launchers = {key: os.name == "nt" and bool(agent_tools.probe(key)[1]) for key in agent_tools.TOOLS}
+            return self.send_json({"cwd": str(Path.cwd()), "limit": h.PROMPT_LIMIT, "launchers": launchers,
+                                   "catalog": agent_tools.catalog(agent_sessions.ADAPTERS)})
+        if self.path == "/api/agents":
+            return self.send_json(discover_agents())
+        if self.path == "/api/report":
+            try:
+                return self.send_json(json.loads(REPORT.read_text(encoding="utf-8")))
+            except (OSError, ValueError):
+                return self.send_json(None)
+        self.send_json({"error": "Not found"}, 404)
+
+    def do_POST(self):
+        origin = f"http://127.0.0.1:{self.server.server_port}"
+        if not self.valid_host() or self.headers.get_all("Origin") != [origin]:
+            return self.send_json({"error": "Invalid origin"}, 403)
+        action = self.path.removeprefix("/api/")
+        if self.path != f"/api/{action}" or action not in {
+            "open", "save", "preview", "launch", "routines", "routine-tool", "routine-ignore",
+            "sessions", "session-preview", "session-launch"
+        }:
+            return self.send_json({"error": "Not found"}, 404)
+        try:
+            length = int(self.headers.get("Content-Length", 0))
+            if not 0 < length <= h.INPUT_LIMIT or self.headers.get_content_type() != "application/json":
+                return self.send_json({"error": "请求格式不正确，或超过大小限制。"}, 400)
+            data = json.loads(self.rfile.read(length))
+            if not isinstance(data, dict):
+                raise ValueError
+            self.send_json(mutate(action, data))
+        except (ValueError, UnicodeError):
+            self.send_json({"error": "请求格式不正确。"}, 400)
+        except (h.HandoffError, OSError, sqlite3.Error) as exc:
+            self.send_json({"error": str(exc)}, 409 if "revision" in str(exc) else 400)
+
+    def setup(self):
+        self.request.settimeout(15)
+        super().setup()
+
+    def log_message(self, *_):
+        pass
+
+
+def serve(port, no_browser=False):
+    with ThreadingHTTPServer(("127.0.0.1", port), Handler) as server:
+        url = f"http://127.0.0.1:{server.server_port}/"
+        h.emit(url)
+        if not no_browser:
+            threading.Thread(target=webbrowser.open, args=(url,), daemon=True).start()
+        server.serve_forever()
+    return 0

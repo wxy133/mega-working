@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: "Ideas and questions / 想法和交流"
+    url: https://github.com/wxy133/mega-working/discussions
+    about: "Ask a question, share feedback, or propose a workflow."

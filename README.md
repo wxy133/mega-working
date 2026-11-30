@@ -1,1 +1,143 @@
-# mega-working
+<p align="center">
+  <img src="assets/handoff-icon.svg" width="104" height="104" alt="megaworking icon" />
+</p>
+<h1 align="center">megaworking</h1>
+<p align="center"><strong>换工具不掉进度，开新会话不背历史。</strong></p>
+<p align="center">Codex · OpenCode · Trae · Claude Code · Gemini CLI · Grok Build · 更多</p>
+<p align="center">
+  <a href="#quick-start">快速开始</a> · <a href="#compatibility">工具兼容性</a> ·
+  <a href="docs/acceptance.md">实测与验收</a> · <a href="CONTRIBUTING.md">参与贡献</a> · <a href="README.en.md">English</a>
+</p>
+<p align="center">
+  <a href="https://github.com/wxy133/mega-working/actions/workflows/tests.yml"><img src="https://github.com/wxy133/mega-working/actions/workflows/tests.yml/badge.svg" alt="Tests"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-246e52" alt="MIT license"></a>
+</p>
+
+<img src="assets/galaxy-demo.gif" width="100%" alt="演示：把星图右侧的 Codex 会话拖向 OpenCode，确认交接预览后发送。" />
+
+**把会话拖向另一个 Agent，在原项目继续。** 对话已经太长？拖回同一个 Agent，就能带着短交接包开一场新会话。源会话不变，也不需要重新填 Git 地址。
+
+动图使用演示数据。megaworking 在本机整理交接包，限制为 **6,000 UTF-8 字节**，不发送全量历史，也不另调模型做总结。
+
+<a id="use-cases"></a>
+
+## 使用场景
+
+| 场景 | 操作 | 结果 |
+| --- | --- | --- |
+| 准备从 Codex 切到 OpenCode | 把 Codex 会话拖到 OpenCode | OpenCode 在同一目录开新会话 |
+| OpenCode 聊太长，开个干净会话 | 把会话拖回 OpenCode | 不更换工具，也不重读旧对话 |
+| OpenCode 切回 Codex，或 Codex 同工具重开 | 把会话拖到 Codex | Codex 在会话原目录接手 |
+| Trae 的现有任务接到 Codex | 星图尚不支持读取 Trae 会话；CLI 支持保存短检查点后 `continue codex` | 只传任务状态，不导入 Trae 对话 |
+
+<a id="quick-start"></a>
+
+## 快速开始
+
+需要 **Python 3.10+、Git**。星图不需要安装 Python 依赖或提供 API 密钥。自动启动接手方目前支持 Windows，目标 CLI 的登录和模型配置由对应工具管理。
+
+```powershell
+git clone https://github.com/wxy133/mega-working.git
+cd mega-working
+.\megaworking.cmd ui
+```
+
+没有安装 Agent 也可以先点「演示」，试一次拖拽。macOS / Linux 可用 `python3 handoff.py ui` 体验星图和复制流程。
+
+1. 点击 Codex、OpenCode 或 Claude Code，在星图右缘选择本机会话。卡片使用来源工具记录的工作目录，不必先打开项目或填 Git 地址。
+2. 把卡片拖到目标 Agent，或点击卡片箭头打开预览。核对识别的目录、简短任务线索和载荷大小。来源和目标可以相同。
+3. 确认后，支持的 CLI 在 Windows 上从原目录启动新会话。目标还没安装，或只能使用网页时，从同一个预览选择复制交接包。
+
+界面默认监听 `127.0.0.1:8765`；端口冲突时用 `ui --port 8770`。`Ctrl+C` 停止；`--no-browser` 只启动服务。
+
+<a id="compatibility"></a>
+
+## 工具兼容性
+
+「演示」使用明确标注的样例会话，包含两次、三次重复记录的例子。演示交接不会启动 Agent、写文件或查询真实配额。
+
+「本机」显示新检测到的工具节点。「工具目录」可查看已检测状态、接收方式及官方链接；未检测到的新增工具不占星图位置，仍可作为复制目标。新增 CLI 通常从 `PATH` 或已知的 Windows 安装目录识别；装好后可重新检测，如果当前服务尚未拿到新 `PATH`，先重启 megaworking。
+
+| 工具 | 读取本机会话 | 接收方式 |
+| --- | --- | --- |
+| Codex CLI、OpenCode、Claude Code | 支持 | 在原目录启动交互式新会话，并传入短交接包 |
+| Gemini CLI、Antigravity CLI、Cursor CLI、独立 GitHub Copilot CLI | 未接入 | 在原目录启动交互式新会话，并传入短交接包 |
+| Grok Build | 未接入 | 在原目录启动 CLI，同时复制交接包，手动粘贴 |
+| Trae、Claude / Grok / Gemini / ChatGPT 网页版、其他工具 | 未接入 | 只复制交接包，不模拟网页输入，不自动上传 |
+
+Google 在 2026 年 6 月 18 日将 Gemini CLI 的免费和 Google One 用户迁至 [Antigravity CLI](https://antigravity.google/docs/getting-started?tab=cli)，两者在目录里分开列出。VS Code 内的 Copilot 不等同于独立 GitHub Copilot CLI。新增适配器用测试数据验证，尚未在已登录的对应工具里验证模型接手结果。
+
+会话列表仅读取本地索引或会话文件开头；预览才从选中会话提取少量近期任务线索，不复制历史、不写入 Agent 存储，也不调用额外的模型。Git 信息能取到时才加入交接包，不是前置条件。无法确认原目录的会话不生成交接包。真实配额和根据交接证据生成实际 Skill 文件尚未接入。对照数据见 [验收说明](docs/acceptance.md)。
+
+## CLI 与项目 Skill
+
+从**要交接的 Git 项目**执行。把下方的 `C:\path\to\mega-working` 换成实际克隆位置：
+
+```powershell
+& 'C:\path\to\mega-working\handoff.cmd' doctor
+& 'C:\path\to\mega-working\handoff.cmd' init
+```
+
+`init` 写入 `.agents/skills/handoff/SKILL.md` 作为两端共享的项目 Skill，不更改全局配置或覆盖已有 Skill。这个文件含本机绝对路径，建议不提交。若当前会话没发现刚安装的 Skill，可以手动让它读取这个文件，或在开启下一会话后使用。
+
+在当前对话发：
+
+```text
+使用 handoff Skill 保存当前任务检查点。只保存仍然有效的约束、已验证的结果和明确的下一步；不要读取旧对话日志。
+```
+
+看到保存的版本号后，从**同一 Git 工作区**的终端执行：
+
+```powershell
+& 'C:\path\to\mega-working\handoff.cmd' continue opencode
+# 或打开一个全新的 Codex 会话：
+& 'C:\path\to\mega-working\handoff.cmd' continue codex
+```
+
+想先看将提供给接手方的内容，运行 `handoff.cmd prompt`。无法自动启动时，直接在新的目标会话里提交 `prompt` 的输出。启动和续接都不会关闭旧会话。macOS/Linux 可使用 `python3 /path/to/mega-working/handoff.py`，见 [流程图与手动方案](docs/workflows.md)。
+
+<a id="architecture"></a>
+
+## 工作原理
+
+| 层 | 保留的内容 | 不做什么 |
+| --- | --- | --- |
+| 固定约束 `pin` | 用户维护的工作区规则，换任务也保留 | 不交给每次摘要重新改写 |
+| 当前检查点 `save` | 每个 Git 工作树一份，只更新被提交的字段；版本校验后原子写入 | 不追加旧版本，不读或复制 CLI 历史 |
+| 接手载荷 `prompt` | 检查点、固定约束、当前 Git 标记和最多五条变动样本 | 不附完整 diff 或终端日志，不超过 **6,000 UTF-8 字节** |
+| 新会话 `continue` | 用目标工具的普通启动入口，只传读取命令和检查点版本 | 不传原会话 ID，不把检查点文本放入进程参数 |
+
+一个工作树同时只维护一个当前任务。并发保存会拒绝陈旧版本；链接的 Git worktree 不共享检查点。`git status` 的相同标记不证明文件内容没变化，所以接手方仍需核对相关文件。
+
+## 常用命令
+
+| 命令 | 用途 |
+| --- | --- |
+| `pin add "不要修改公共 API"` / `pin list` / `pin remove 1` | 维护不该丢失的规则 |
+| `status` / `draft` | 看存储路径、版本，或取得当前 JSON |
+| `save --source manual --file draft.json` | 不依赖 Skill，手动更新检查点 |
+| `save --source trae --file draft.json` | 保存从 Trae 提炼的检查点；Trae 目前仅作为来源 |
+| `draft --new-task` / `save --new-task --file draft.json` | 显式换任务，保留固定约束 |
+| `continue opencode --dry-run` | 核对真实启动参数，不启动模型 |
+
+<a id="boundaries"></a>
+
+## 数据与边界
+
+- Windows 初次使用默认写入 `%LOCALAPPDATA%\megaworking\worktrees`；已有 `%LOCALAPPDATA%\Handoff` 则继续使用以保留存量检查点。可用 `MEGAWORKING_HOME` 覆盖。检查点是本机明文，不存于 Git 项目内。产品本身不发送模型请求；目标工具按其模型与隐私设置处理。不要把密钥、令牌或私密日志放进检查点。
+- **6,000 UTF-8 字节是序列化载荷硬上限，不是 token 承诺。** 模型分词、系统提示、启动指令和后续工具读取另算。超长任务更新会被拒绝，不会悄悄截掉关键约束。Windows 剪贴板可能把 LF 转成 CRLF，界面预算对应序列化原文。
+- 星图可读取仍可用的 Codex / OpenCode / Claude Code 会话。独立 `handoff.cmd continue` 命令仍使用手动检查点，仅支持 Codex 和 OpenCode；也可用 `draft` 根据现有文件、Git 状态和已知事实补一份。megaworking 不监测上下文用量，也不会在用户发起交接之前自动关闭或重开会话。
+
+## 实测与贡献
+
+```powershell
+python -m unittest discover -s tests -v
+```
+
+在两个 OpenCode 接收端实验中，短包输入 **1,148 tokens**，添加合成干扰历史的对照输入 **2,326 tokens**；两组都命中 **12/12 项预设事实**，选对 **2/2 个首步**。这是小样本对照，不是所有工具的节省比例或接手准确率。详见 [验收说明](docs/acceptance.md)。
+
+欢迎提交工具适配器、Windows 兼容性修复和可重复的交接样例。按 [贡献指南](CONTRIBUTING.md) Fork 后提交 PR，或者从 [适合第一次贡献的 Issue](https://github.com/wxy133/mega-working/labels/good%20first%20issue) 开始。反馈时请用合成数据，不要提交真实对话。
+
+项目说明的组织方式和「交接而非搬运历史」思路参考了 [OceanBase PowerContext](https://github.com/oceanbase/powercontext)。Handoff 是独立实现，不依赖 PowerContext，也不是其 fork。
+
+项目代码和文档采用 [MIT](LICENSE)。工具标识和 Lucide 图标见 [第三方说明](THIRD_PARTY_NOTICES.md)。

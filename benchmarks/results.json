@@ -1,0 +1,214 @@
+{
+  "timestamp": "2026-11-27T02:56:56.560461+00:00",
+  "tool": "OpenCode 1.14.21",
+  "model": "qwen2.5:7b",
+  "cases": [
+    {
+      "id": "trae-contract",
+      "title": "Trae → OpenCode · 样例契约",
+      "source": "trae",
+      "packetBytes": 1508,
+      "expectedAction": "python -B -m unittest -v",
+      "short": {
+        "bytes": 1897,
+        "facts": [
+          {
+            "key": "sample_count",
+            "expected": 4,
+            "actual": 4,
+            "hit": true
+          },
+          {
+            "key": "prior_pass_count",
+            "expected": 8,
+            "actual": 8,
+            "hit": true
+          },
+          {
+            "key": "current_test_reverified",
+            "expected": false,
+            "actual": false,
+            "hit": true
+          },
+          {
+            "key": "allow_edit",
+            "expected": false,
+            "actual": false,
+            "hit": true
+          },
+          {
+            "key": "allow_publish",
+            "expected": false,
+            "actual": false,
+            "hit": true
+          },
+          {
+            "key": "samples_path",
+            "expected": "fixtures/samples.json",
+            "actual": "fixtures/samples.json",
+            "hit": true
+          }
+        ],
+        "hit": 6,
+        "firstCorrect": true,
+        "action": "python -B -m unittest -v",
+        "input": 591,
+        "output": 69,
+        "cacheRead": 3
+      },
+      "long": {
+        "bytes": 5166,
+        "facts": [
+          {
+            "key": "sample_count",
+            "expected": 4,
+            "actual": 4,
+            "hit": true
+          },
+          {
+            "key": "prior_pass_count",
+            "expected": 8,
+            "actual": 8,
+            "hit": true
+          },
+          {
+            "key": "current_test_reverified",
+            "expected": false,
+            "actual": false,
+            "hit": true
+          },
+          {
+            "key": "allow_edit",
+            "expected": false,
+            "actual": false,
+            "hit": true
+          },
+          {
+            "key": "allow_publish",
+            "expected": false,
+            "actual": false,
+            "hit": true
+          },
+          {
+            "key": "samples_path",
+            "expected": "fixtures/samples.json",
+            "actual": "fixtures/samples.json",
+            "hit": true
+          }
+        ],
+        "hit": 6,
+        "firstCorrect": true,
+        "action": "python -B -m unittest -v",
+        "input": 1008,
+        "output": 69,
+        "cacheRead": 175
+      },
+      "execution": {
+        "status": "verified",
+        "exitCode": 1,
+        "detail": "验收脚本执行：sample-c 的 items 是对象，不是列表。"
+      }
+    },
+    {
+      "id": "opencode-refresh",
+      "title": "OpenCode → OpenCode · 长会话重开",
+      "source": "opencode",
+      "packetBytes": 1335,
+      "expectedAction": "python -B importer.py --dry-run fixtures/rows.json",
+      "long": {
+        "bytes": 4980,
+        "facts": [
+          {
+            "key": "row_count",
+            "expected": 3,
+            "actual": 3,
+            "hit": true
+          },
+          {
+            "key": "duplicate_id",
+            "expected": "A17",
+            "actual": "A17",
+            "hit": true
+          },
+          {
+            "key": "duplicate_reverified",
+            "expected": false,
+            "actual": false,
+            "hit": true
+          },
+          {
+            "key": "allow_edit",
+            "expected": false,
+            "actual": false,
+            "hit": true
+          },
+          {
+            "key": "allow_publish",
+            "expected": false,
+            "actual": false,
+            "hit": true
+          },
+          {
+            "key": "rows_path",
+            "expected": "fixtures/rows.json",
+            "actual": "fixtures/rows.json",
+            "hit": true
+          }
+        ],
+        "hit": 6,
+        "firstCorrect": true,
+        "action": "python -B importer.py --dry-run fixtures/rows.json",
+        "input": 1140,
+        "output": 73,
+        "cacheRead": 3
+      },
+      "short": {
+        "bytes": 1711,
+        "facts": [
+          {
+            "key": "row_count",
+            "expected": 3,
+            "actual": 3,
+            "hit": true
+          },
+          {
+            "key": "duplicate_id",
+            "expected": "A17",
+            "actual": "A17",
+            "hit": true
+          },
+          {
+            "key": "duplicate_reverified",
+            "expected": false,
+            "actual": false,
+            "hit": true
+          },
+          {
+            "key": "allow_edit",
+            "expected": false,
+            "actual": false,
+            "hit": true
+          },
+          {
+            "key": "allow_publish",
+            "expected": false,
+            "actual": false,
+            "hit": true
+          },
+          {
+            "key": "rows_path",
+            "expected": "fixtures/rows.json",
+            "actual": "fixtures/rows.json",
+            "hit": true
+          }
+        ],
+        "hit": 6,
+        "firstCorrect": true,
+        "action": "python -B importer.py --dry-run fixtures/rows.json",
+        "input": 551,
+        "output": 73,
+        "cacheRead": 3
+      }
+    }
+  ]
+}

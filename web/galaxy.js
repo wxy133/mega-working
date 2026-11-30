@@ -1,0 +1,658 @@
+(() => {
+  const agents = {
+    codex: { name: 'Codex', demoState: '可接续', demoQuota: '演示账号余量 · 68%', localQuota: '账号额度尚未接入' },
+    opencode: { name: 'OpenCode', demoState: '可接续', demoQuota: '额度取决于模型供应商', localQuota: '账号额度取决于供应商' },
+    trae: { name: 'Trae', demoState: '可接续', demoQuota: '账号余额在 Trae 查看', localQuota: '账号余额在 Trae 查看' },
+  };
+  const baseIds = ['codex', 'opencode', 'trae'];
+  const demo = {
+    codex: [
+      { id: 'test-handoff', goal: '修复交接包的校验测试', next: '先运行交接包的测试套件，再定位失败用例。', time: '14:32', branch: 'fix/checkpoint', hits: ['test-01', 'test-02', 'test-03'] },
+      { id: 'import-draft', goal: '整理导入草稿的边界', next: '为缺少下一步的输入补一个用例。', time: '11:08', branch: 'main', hits: [] },
+      { id: 'read-repo', goal: '核对工作区基线', next: '确认当前分支与未提交的变更。', time: '昨天', branch: 'main', hits: [] },
+    ],
+    opencode: [
+      { id: 'regression', goal: '验证新会话启动流程', next: '检查以目标工作目录启动时的配置。', time: '13:46', branch: 'test/launch', hits: ['test-01', 'test-02'] },
+      { id: 'limit', goal: '核对载荷预算边界', next: '对比 5,999 B 与 6,000 B 的检查点。', time: '昨天', branch: 'main', hits: [] },
+    ],
+    trae: [
+      { id: 'ui-labels', goal: '检查设置页的交互文案', next: '逐项比对错误、空白和已完成状态。', time: '10:25', branch: 'ui/copy', hits: [] },
+    ],
+  };
+  const sampleSkill = `---\nname: verify-checkpoint-tests\ndescription: 验证交接包变更时运行已有测试并报告结果。\n---\n\n1. 从当前工作目录找到交接包测试。\n2. 运行相关用例，记录成功、失败或阻塞。\n3. 只报告真实结果，不把未运行的检查标为通过。`;
+  const mode = preference('galaxy-mode') === 'demo' ? 'demo' : 'local';
+  const graph = { mode, found: null, scanning: false, sessions: new Map(),
+    fault: false, drawer: mode === 'demo' ? 'codex' : null, selected: null, drag: null, review: null, ignoreClick: false };
+  const svgNS = 'http://www.w3.org/2000/svg';
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const encoder = new TextEncoder();
+  const recentDate = new Intl.DateTimeFormat('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const sessionDrawer = $('galaxy-drawer');
+  const plot = $('map-plot');
+  const flight = $('map-flight');
+  const ghost = $('map-ghost');
+  let launchers = {};
+  let catalog = {};
+  let catalogFault = false;
+  let byteLimit = 6000;
+  let probingLaunchers = false;
+  let ghostTimer;
+  let pulseTimer;
+  let delivery;
+
+  function visibleIds() {
+    return graph.mode === 'demo' ? baseIds : [...baseIds,
+      ...Object.keys(catalog).filter(id => !baseIds.includes(id) && graph.found?.[id])];
+  }
+
+  function nameOf(id) { return catalog[id]?.name || agents[id]?.name; }
+  function canRead(id) { return catalog[id]?.source ?? ['codex', 'opencode'].includes(id); }
+
+  function glyph(id) {
+    const icon = document.createElementNS(svgNS, 'svg');
+    const use = document.createElementNS(svgNS, 'use');
+    icon.setAttribute('aria-hidden', 'true');
+    use.setAttribute('href', `/icons.svg#${id}`);
+    icon.append(use);
+    return icon;
+  }
+
+  function mark(id) {
+    const tile = node('span', null, 'agent-mark');
+    tile.dataset.brand = id;
+    if (id === 'opencode') tile.append(glyph('opencode-mark'));
+    else if (baseIds.includes(id)) {
+      const image = new Image();
+      image.alt = '';
+      image.draggable = false;
+      image.src = `/agent-${id}.png`;
+      tile.append(image);
+    } else {
+      tile.dataset.generic = '';
+      tile.append(glyph(catalog[id]?.kind === 'cli' ? 'square-terminal' : 'file-text'));
+    }
+    return tile;
+  }
+
+  function rows(source) {
+    if (graph.mode === 'demo') return demo[source] || [];
+    return (graph.sessions.get(source)?.items || []).map(item => ({ ...item, goal: item.title,
+      time: Number.isFinite(item.updated) ? recentDate.format(item.updated) : '' }));
+  }
+
+  function status(text) {
+    if ($('map-hint').textContent === text) return;
+    set('map-hint', text);
+    $('map-hint').title = text;
+  }
+
+  function drawNodes() {
+    const ids = visibleIds();
+    const children = ids.map(id => {
+      const actor = agents[id];
+      const dot = node('div', null, 'map-node');
+      dot.dataset.agent = id;
+      dot.dataset.found = String(graph.mode === 'demo' || !graph.found || graph.found[id]);
+      const trigger = node('button', null, 'map-agent');
+      trigger.id = `map-agent-${id}`;
+      trigger.type = 'button';
+      trigger.setAttribute('aria-controls', 'galaxy-drawer');
+      trigger.setAttribute('aria-expanded', String(graph.drawer === id));
+      trigger.setAttribute('aria-describedby', `orbit-quota-${id}`);
+      const orbit = node('span', null, 'map-mark');
+      orbit.append(mark(id), node('span', null, 'map-echo'));
+      const label = graph.mode === 'demo' ? actor.demoState :
+        graph.scanning ? '检测中' : graph.found ? graph.found[id] ? '已检测到' : '未检测到' : '未检测';
+      trigger.append(orbit, node('span', nameOf(id), 'agent-name'), node('span', label, 'agent-state'));
+      trigger.addEventListener('click', () => selectDrawer(graph.drawer === id ? null : id));
+      const quota = node('span', graph.mode === 'demo' ? actor.demoQuota : actor?.localQuota || '账号额度在工具内查看', 'agent-quota');
+      quota.id = `orbit-quota-${id}`;
+      quota.role = 'tooltip';
+      dot.append(trigger, quota);
+      return dot;
+    });
+    const stations = $('map-nodes');
+    stations.toggleAttribute('data-dense', ids.length > baseIds.length);
+    stations.replaceChildren(...children);
+  }
+
+  function selectDrawer(id) {
+    const animate = id && id !== graph.drawer && !reduced.matches;
+    graph.drawer = id;
+    for (const button of $('map-nodes').querySelectorAll('.map-agent')) {
+      button.setAttribute('aria-expanded', String(button.id === `map-agent-${id}`));
+    }
+    renderDrawer();
+    if (animate) $('galaxy-drawer').dataset.entering = '';
+    if (graph.mode === 'local' && canRead(id)) loadSessions(id);
+  }
+
+  async function loadSessions(source, refresh = false) {
+    const previous = graph.sessions.get(source);
+    if (previous?.loading || (!refresh && previous && !previous.error && Date.now() - previous.at < 5000)) return;
+    const state = { items: previous?.items || [], loading: true, error: '', at: 0 };
+    graph.sessions.set(source, state);
+    const update = () => { if (graph.mode === 'local' && graph.drawer === source && !graph.drag) renderDrawer(); };
+    update();
+    try {
+      const result = await api('sessions', { agent: source });
+      state.items = result.sessions;
+      state.supported = result.supported;
+      state.at = Date.now();
+    } catch (error) {
+      state.error = error.message;
+    } finally {
+      state.loading = false;
+      update();
+    }
+  }
+
+  function renderDrawer() {
+    const source = graph.drawer;
+    sessionDrawer.hidden = !source;
+    if (!source) return;
+    sessionDrawer.dataset.agent = source;
+    const items = rows(source);
+    const isDemo = graph.mode === 'demo';
+    const adapter = graph.sessions.get(source);
+    $('drawer-icon').replaceChildren(mark(source));
+    set('drawer-title', nameOf(source));
+    set('drawer-subtitle', isDemo ? '演示会话' : '本机会话');
+    set('drawer-count', String(items.length).padStart(2, '0'));
+    if (!items.length) {
+      const empty = node('div', null, 'drawer-empty');
+      empty.append(node('p', isDemo ? '暂无演示会话' : !canRead(source) ?
+        (launchers[source] ? '仅接收交接，未读取本机会话' : '会话暂未接入 · 可复制交接包') :
+        !adapter || adapter.loading ? '正在查找本机会话…' : adapter.error || '暂无可交接的会话'));
+      $('drawer-rows').replaceChildren(empty);
+      return;
+    }
+    $('drawer-rows').replaceChildren(...items.map((item, index) => {
+      const row = node('div', null, 'drawer-row');
+      row.dataset.row = item.id;
+      row.dataset.selected = String(item.id === graph.selected || (!items.some(other => other.id === graph.selected) && index === 0));
+      row.style.setProperty('--row-delay', `${Math.min(index, 5) * 24}ms`);
+      const handle = node('button', null, 'drawer-item');
+      handle.type = 'button';
+      handle.title = isDemo ? item.goal : `${item.goal}\n${item.directory}`;
+      const text = node('span');
+      const meta = isDemo ? [item.time, item.branch] : [item.project, item.time];
+      text.append(node('strong', item.goal), node('small', meta.filter(Boolean).join(' · ')));
+      handle.append(glyph('grip-vertical'), text);
+      const action = node('button', null, 'galaxy-icon-button');
+      action.type = 'button';
+      action.title = '选择交接目标';
+      action.setAttribute('aria-label', `交接：${item.goal}`);
+      action.append(glyph('arrow-right'));
+      handle.addEventListener('pointerdown', event => beginDrag(event, source, item, row));
+      handle.addEventListener('lostpointercapture', event => {
+        if (graph.drag?.pointer === event.pointerId) endDrag(null);
+      });
+      handle.addEventListener('click', event => { if (!graph.ignoreClick || !event.detail) openReview(source, item, null, row); });
+      action.addEventListener('click', () => openReview(source, item, null, row));
+      row.append(handle, action);
+      return row;
+    }));
+  }
+
+  function render() {
+    stopFlight();
+    const isDemo = graph.mode === 'demo';
+    const count = isDemo ? baseIds.length : visibleIds().filter(id => graph.found?.[id]).length;
+    $('galaxy-demo').setAttribute('aria-pressed', String(isDemo));
+    $('galaxy-local').setAttribute('aria-pressed', String(!isDemo));
+    $('galaxy-refresh').hidden = isDemo;
+    $('galaxy-refresh').disabled = graph.scanning;
+    $('map-mode').dataset.mode = graph.mode;
+    $('map-mode').replaceChildren(node('i'), document.createTextNode(isDemo ? '演示数据' : '本机探测'));
+    set('map-count', isDemo ? `${count} 个演示节点` : graph.scanning ? '正在检测工具' : graph.fault ? '检测失败' : `${count} 个已检测工具`);
+    drawNodes();
+    renderDrawer();
+  }
+
+  async function probeLaunchers() {
+    probingLaunchers = true;
+    catalogFault = false;
+    try {
+      const boot = await api('boot');
+      launchers = boot.launchers;
+      catalog = boot.catalog || {};
+      byteLimit = boot.limit;
+    } catch {
+      launchers = {};
+      catalogFault = !Object.keys(catalog).length;
+    } finally {
+      probingLaunchers = false;
+      if (graph.review && !graph.review.isDemo && !graph.review.busy) fillTargets(graph.review, $('review-target').value);
+      if (!graph.review?.busy) reviewControls();
+    }
+  }
+
+  async function discover() {
+    if (graph.scanning) return;
+    if (graph.drag) endDrag(null);
+    graph.scanning = true;
+    graph.fault = false;
+    render();
+    const boot = probeLaunchers();
+    try {
+      graph.found = await api('agents');
+    } catch {
+      graph.found = null;
+      graph.fault = true;
+    } finally {
+      await boot;
+      graph.scanning = false;
+      if (graph.drag) endDrag(null);
+      if (graph.drawer && !visibleIds().includes(graph.drawer)) graph.drawer = null;
+      if (graph.mode === 'local') render();
+      if (graph.review && !graph.review.isDemo && !graph.review.busy) {
+        fillTargets(graph.review, $('review-target').value);
+        reviewControls();
+      }
+      if ($('agent-catalog').open) renderCatalog();
+    }
+  }
+
+  function chooseMode(mode) {
+    if (graph.mode === mode) return;
+    if (graph.drag) endDrag(null);
+    graph.mode = mode;
+    graph.drawer = mode === 'demo' ? 'codex' : null;
+    preference('galaxy-mode', mode);
+    status('');
+    render();
+    if (mode === 'local' && !graph.found) discover();
+  }
+
+  function beginDrag(event, source, item, row) {
+    if (!event.isPrimary || event.button !== 0 || graph.drag) return;
+    graph.ignoreClick = false;
+    graph.drag = { pointer: event.pointerId, x: event.clientX, y: event.clientY, handle: event.currentTarget,
+      source, item, row, active: false, frame: 0 };
+    graph.drag.handle.setPointerCapture(event.pointerId);
+  }
+
+  function station(id) {
+    const button = $(`map-agent-${id}`);
+    if (!button) return;
+    const bounds = button.querySelector('.map-mark').getBoundingClientRect();
+    return { id, dot: button.parentElement, bounds, x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 };
+  }
+
+  function targetAt(x, y, locked) {
+    let nearest;
+    let best = Infinity;
+    for (const id of visibleIds()) {
+      const spot = station(id);
+      if (!spot) continue;
+      const distance = Math.hypot(x - spot.x, y - spot.y) - spot.bounds.width / 2;
+      if (id === locked && distance <= 24) return spot;
+      if (distance <= 14 && distance < best) {
+        nearest = spot;
+        best = distance;
+      }
+    }
+    return nearest;
+  }
+
+  function rowOrigin(row) {
+    if (!row?.isConnected) return;
+    const box = row.getBoundingClientRect();
+    if (box.width) return { x: box.left, y: box.top + box.height / 2 };
+  }
+
+  function drawLink(from, to) {
+    const plane = flight.getBoundingClientRect();
+    const sx = from.x - plane.left;
+    const sy = from.y - plane.top;
+    const ex = to.x - plane.left;
+    const ey = to.y - plane.top;
+    const bend = (ex - sx) * .4;
+    const path = `M ${sx} ${sy} C ${sx + bend} ${sy}, ${ex - bend} ${ey}, ${ex} ${ey}`;
+    $('map-route').setAttribute('d', path);
+    $('map-link').setAttribute('d', path);
+  }
+
+  function setDragTarget(drag, target) {
+    if (drag.target === target) return;
+    if (drag.target) delete $(`map-agent-${drag.target}`).parentElement.dataset.hot;
+    if (target) $(`map-agent-${target}`).parentElement.dataset.hot = 'true';
+    drag.target = target;
+    ghost.dataset.agent = flight.dataset.agent = target || drag.source;
+    ghost.dataset.locked = String(Boolean(target));
+    status(target ? `松开预览 · ${nameOf(target)}` : '选择目标节点');
+  }
+
+  function paintDrag(drag) {
+    drag.frame = 0;
+    const point = drag.point;
+    const target = targetAt(point.x, point.y, drag.target);
+    const origin = rowOrigin(drag.row);
+    const x = target ? target.bounds.right + 16 : point.x + 14;
+    const y = target ? target.y - drag.ghostHeight / 2 : point.y + 10;
+    const left = Math.max(8, Math.min(x, innerWidth - drag.ghostWidth - 8));
+    const top = Math.max(8, Math.min(y, innerHeight - drag.ghostHeight - 8));
+    setDragTarget(drag, target?.id ?? null);
+    ghost.style.transform = `translate3d(${left}px, ${top}px, 0)`;
+    if (origin) {
+      drawLink(origin, target || point);
+      plot.dataset.link = 'live';
+    }
+  }
+
+  function moveDrag(event) {
+    const drag = graph.drag;
+    if (!drag || event.pointerId !== drag.pointer) return;
+    const x = event.clientX;
+    const y = event.clientY;
+    if (!drag.active) {
+      if (Math.hypot(x - drag.x, y - drag.y) < 7) return;
+      drag.active = true;
+      stopFlight();
+      $(`map-agent-${drag.source}`).parentElement.dataset.sending = 'true';
+      drag.row.dataset.source = 'true';
+      clearTimeout(ghostTimer);
+      delete ghost.dataset.return;
+      delete ghost.dataset.locked;
+      ghost.dataset.agent = drag.source;
+      ghost.replaceChildren(glyph('file-text'), node('span', drag.item.goal));
+      ghost.style.transform = `translate3d(${x + 14}px, ${y + 10}px, 0)`;
+      ghost.hidden = false;
+      drag.ghostWidth = ghost.offsetWidth;
+      drag.ghostHeight = ghost.offsetHeight;
+    }
+    event.preventDefault();
+    drag.point = { x, y };
+    if (!drag.frame) drag.frame = requestAnimationFrame(() => paintDrag(drag));
+  }
+
+  function endDrag(event) {
+    const drag = graph.drag;
+    if (!drag || (event && drag.pointer !== event.pointerId)) return;
+    graph.drag = null;
+    if (!drag.active) return;
+    cancelAnimationFrame(drag.frame);
+    graph.ignoreClick = true;
+    const target = event ? targetAt(event.clientX, event.clientY, drag.target)?.id : null;
+    if (drag.handle.hasPointerCapture(drag.pointer)) drag.handle.releasePointerCapture(drag.pointer);
+    for (const dot of $('map-nodes').children) delete dot.dataset.hot;
+    delete drag.row.dataset.source;
+    delete $(`map-agent-${drag.source}`).parentElement.dataset.sending;
+    plot.dataset.link = 'done';
+    if (target) {
+      ghost.hidden = true;
+      status(`待确认 · ${nameOf(target)}`);
+      openReview(drag.source, drag.item, target, drag.row);
+    } else if (!reduced.matches) {
+      const origin = rowOrigin(drag.row) || { x: drag.x, y: drag.y };
+      ghost.dataset.return = 'true';
+      ghost.style.transform = `translate3d(${origin.x + 8}px, ${origin.y - drag.ghostHeight / 2}px, 0)`;
+      ghostTimer = setTimeout(() => { ghost.hidden = true; }, 260);
+    } else {
+      ghost.hidden = true;
+    }
+    if (!target) status('未交接');
+  }
+
+  async function openReview(source, item, chosen, row) {
+    const isDemo = graph.mode === 'demo';
+    const popup = $('galaxy-review');
+    if (popup.open) return;
+    graph.selected = item.id;
+    for (const row of $('drawer-rows').children) row.dataset.selected = String(row.dataset.row === item.id);
+    const packet = isDemo ? `# 工作交接\n\n任务：${item.goal}\n分支：${item.branch}\n下一步：${item.next}\n` : '';
+    const hits = isDemo ? new Set(item.hits).size : 0;
+    const review = graph.review = { isDemo, packet, row, confirmed: false,
+      busy: false, preparing: !isDemo, error: '', ref: { agent: source, id: item.id } };
+    set('review-mode', isDemo ? '交接预览 / 演示' : '交接预览 / 本机');
+    set('review-source', nameOf(source));
+    set('review-goal', item.goal);
+    set('review-next', isDemo ? `下一步：${item.next}` : '');
+    message('review-directory', item.directory || '');
+    message('review-report', '');
+    $('review-packet-details').hidden = !packet;
+    set('review-bytes', isDemo ? `${format(encoder.encode(packet).length)} / ${format(byteLimit)} B` : '');
+    set('review-packet', packet);
+    set('review-evidence', isDemo ? `${hits} / 3 条记录` : '无重复任务记录');
+    set('review-skill-state', hits >= 3 ? '发现重复任务「运行检查点测试」，已生成演示草稿。' :
+      isDemo ? '未达到 3 次，不生成草稿。' : '没有可用的重复任务证据，不生成草稿。');
+    const skill = $('review-skill-details');
+    skill.hidden = hits < 3;
+    set('review-skill-text', hits >= 3 ? sampleSkill : '');
+    for (const details of popup.querySelectorAll('details')) details.open = false;
+    fillTargets(review, chosen);
+    reviewControls();
+    popup.showModal();
+    if (isDemo) return;
+    try {
+      const prepared = await api('session-preview', review.ref);
+      if (graph.review !== review || !popup.open) return;
+      review.packet = prepared.packet;
+      review.stamp = prepared.stamp;
+      set('review-goal', prepared.goal);
+      message('review-directory', prepared.directory);
+      set('review-next', prepared.request ? `最近请求：${prepared.request}` : '');
+      message('review-report', prepared.report ? `来源 Agent 报告（未复验）：${prepared.report}` : '');
+      set('review-bytes', `${format(prepared.bytes)} / ${format(byteLimit)} B`);
+      set('review-packet', prepared.packet);
+      $('review-packet-details').hidden = false;
+    } catch (error) {
+      review.error = error.message;
+    } finally {
+      review.preparing = false;
+      if (graph.review === review && popup.open) reviewControls();
+    }
+  }
+
+  function reviewCanLaunch(review, target) {
+    return !review.isDemo && Boolean(launchers[target]);
+  }
+
+  function handoffMode(id) {
+    return !launchers[id] ? '复制' : catalog[id]?.paste ? '启动后粘贴' : '自动启动';
+  }
+
+  function fillTargets(review, chosen) {
+    const select = $('review-target');
+    const source = review.ref.agent;
+    const option = id => new Option(nameOf(id) + (id === source ? '（干净新会话）' : '') +
+      (review.isDemo ? '' : ` · ${handoffMode(id)}`), id);
+    const local = review.isDemo ? baseIds : visibleIds();
+    const group = (label, keys) => {
+      const result = document.createElement('optgroup');
+      result.label = label;
+      result.append(...keys.map(option));
+      return result;
+    };
+    const extra = Object.keys(catalog).filter(id => !local.includes(id));
+    select.replaceChildren(...(review.isDemo || !extra.length ? local.map(option) : [group('星图节点', local),
+      group('其他目标', extra)]));
+    select.value = chosen || local.find(id => id !== source && (review.isDemo || launchers[id])) ||
+      local.find(id => id !== source) || source;
+  }
+
+  function renderCatalog() {
+    const list = $('catalog-list');
+    if (graph.scanning || catalogFault || !Object.keys(catalog).length) {
+      set('catalog-count', catalogFault ? '目录加载失败' : '正在检测本机工具');
+      list.replaceChildren();
+      return;
+    }
+    set('catalog-count', `${Object.values(graph.found || {}).filter(Boolean).length} 个已检测 · ${Object.keys(catalog).length} 个目标`);
+    const rows = Object.entries(catalog).map(([id, tool]) => {
+      const row = node('li', null, 'catalog-row');
+      const text = node('div');
+      const seen = tool.kind === 'web' ? '网页' : tool.kind === 'manual' ? '通用' : graph.found?.[id] ? '已检测' :
+        graph.fault ? '检测失败' : '未检测到';
+      const receive = tool.native && !graph.found?.[id] ? (tool.paste ? '安装后启动，需粘贴' : '安装后可自动启动') : handoffMode(id);
+      const support = [seen, tool.source ? '支持读取会话' : '', receive].filter(Boolean).join(' · ');
+      text.append(node('strong', tool.name), node('small', support));
+      if (tool.note) text.append(node('small', tool.note));
+      row.append(mark(id), text);
+      if (tool.docs) {
+        const link = node('a', null, 'galaxy-icon-button');
+        link.href = tool.docs;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.title = tool.kind === 'web' ? `打开 ${tool.name}` : `查看 ${tool.name} 官方文档`;
+        link.setAttribute('aria-label', link.title);
+        link.append(glyph('arrow-right'));
+        row.append(link);
+      }
+      return row;
+    });
+    const items = node('ul');
+    items.append(...rows);
+    list.replaceChildren(items);
+  }
+
+  function reviewControls() {
+    const review = graph.review;
+    if (!review) return;
+    const target = $('review-target').value;
+    const launchable = reviewCanLaunch(review, target);
+    const paste = launchable && catalog[target]?.paste;
+    const web = $('review-web');
+    web.hidden = review.isDemo || catalog[target]?.kind !== 'web';
+    if (!web.hidden) web.href = catalog[target].docs;
+    const copied = !web.hidden && review.copiedTarget === target;
+    const waiting = !review.isDemo && probingLaunchers;
+    $('review-copy').hidden = !launchable;
+    set('review-commit', review.isDemo ? '完成演示' : paste ? '复制并启动' :
+      launchable ? '启动新会话' : copied ? '再次复制' : '复制交接包');
+    set('review-note', review.error || (review.preparing ? '正在整理本机交接包…' : waiting ? '正在检测启动方式…' : review.isDemo ? '不启动 Agent，不写入文件。' :
+      paste ? '在原目录启动，请在新会话里粘贴。' : launchable ? '原会话不变。' :
+        copied ? '已复制。打开网页后粘贴到新会话。' :
+          !web.hidden ? '只复制，不会自动上传或访问本机目录。' : '需在目标工具中新建会话。'));
+    for (const id of ['review-copy', 'review-commit']) $(id).disabled = review.busy || review.preparing || waiting || !review.packet;
+    for (const id of ['review-close', 'review-target']) $(id).disabled = review.busy;
+  }
+
+  async function commitReview(copyOnly = false) {
+    const review = graph.review;
+    if (!review || review.busy || review.preparing || !review.packet || (!review.isDemo && probingLaunchers)) return;
+    const target = $('review-target').value;
+    const launch = !copyOnly && reviewCanLaunch(review, target);
+    const paste = launch && catalog[target]?.paste;
+    review.busy = true;
+    reviewControls();
+    try {
+      if (!review.isDemo && (!launch || paste) && !await copyText(review.packet, $('review-packet'))) {
+        throw new Error('剪贴板不可用，已选中交接包。');
+      }
+      if (launch) await api('session-launch', { ...review.ref, stamp: review.stamp, target });
+    } catch (error) {
+      review.busy = false;
+      reviewControls();
+      set('review-note', error.message);
+      return;
+    }
+    review.confirmed = true;
+    if (!review.isDemo && catalog[target]?.kind === 'web') {
+      review.copiedTarget = target;
+      review.busy = false;
+      reviewControls();
+      status(`交接包已复制 · ${nameOf(target)}`);
+      $('review-web').focus();
+      return;
+    }
+    $('galaxy-review').close();
+    status(`${review.isDemo ? '演示完成' : paste ? '已复制，请在新会话粘贴' :
+      launch ? '已请求启动' : '交接包已复制'} · ${nameOf(target)}`);
+    if (review.isDemo || launch) playDelivery(review, target);
+  }
+
+  function pulse(dot) {
+    clearTimeout(pulseTimer);
+    for (const other of $('map-nodes').children) delete other.dataset.received;
+    dot.dataset.received = 'true';
+    pulseTimer = setTimeout(() => { delete dot.dataset.received; }, 760);
+  }
+
+  function stopFlight() {
+    if (!delivery) return;
+    delivery.animation.cancel();
+    delete delivery.dot.dataset.receiving;
+    $('map-signal').hidden = true;
+    plot.dataset.link = 'done';
+    delivery = null;
+  }
+
+  function playDelivery(review, target) {
+    stopFlight();
+    const stationButton = $(`map-agent-${target}`);
+    if (!stationButton) return;
+    const dot = stationButton.parentElement;
+    const origin = rowOrigin(review.row) || station(review.ref.agent);
+    if (reduced.matches || !origin) return pulse(dot);
+    dot.dataset.receiving = 'true';
+    drawLink(origin, station(target));
+    flight.dataset.agent = target;
+    const signal = $('map-signal');
+    signal.dataset.agent = target;
+    const route = $('map-link');
+    const distance = route.getTotalLength();
+    const frames = Array.from({ length: 17 }, (_, index) => {
+      const { x, y } = route.getPointAtLength(distance * index / 16);
+      return { transform: `translate3d(${x}px, ${y}px, 0) rotate(45deg)` };
+    });
+    signal.hidden = false;
+    plot.dataset.link = 'transmit';
+    const animation = signal.animate(frames, { duration: 480, easing: 'cubic-bezier(.42,0,.3,1)', fill: 'both' });
+    delivery = { animation, dot };
+    animation.finished.then(() => {
+      if (delivery?.animation !== animation) return;
+      stopFlight();
+      pulse(dot);
+    }, () => {});
+  }
+
+  function closeDrawer() {
+    const button = $(`map-agent-${graph.drawer}`);
+    selectDrawer(null);
+    button?.focus();
+  }
+
+  $('drawer-close').addEventListener('click', closeDrawer);
+  sessionDrawer.addEventListener('animationend', event => {
+    if (event.target === sessionDrawer) delete sessionDrawer.dataset.entering;
+  });
+  reduced.addEventListener('change', () => {
+    if (!reduced.matches || !delivery) return;
+    const { dot } = delivery;
+    stopFlight();
+    pulse(dot);
+  });
+  $('galaxy-local').addEventListener('click', () => chooseMode('local'));
+  $('galaxy-demo').addEventListener('click', () => chooseMode('demo'));
+  $('galaxy-catalog').addEventListener('click', () => {
+    $('agent-catalog').showModal();
+    if (!graph.scanning && (!graph.found || catalogFault)) discover();
+    renderCatalog();
+  });
+  $('catalog-close').addEventListener('click', () => $('agent-catalog').close());
+  $('galaxy-refresh').addEventListener('click', () => {
+    discover();
+    if (canRead(graph.drawer)) loadSessions(graph.drawer, true);
+  });
+  $('review-close').addEventListener('click', () => $('galaxy-review').close());
+  $('review-commit').addEventListener('click', () => commitReview());
+  $('review-copy').addEventListener('click', () => commitReview(true));
+  $('review-target').addEventListener('change', reviewControls);
+  $('galaxy-review').addEventListener('cancel', event => { if (graph.review?.busy) event.preventDefault(); });
+  $('galaxy-review').addEventListener('close', () => {
+    if (!graph.review?.confirmed) status('未交接');
+    graph.review = null;
+  });
+  window.addEventListener('pointermove', moveDrag, { passive: false });
+  window.addEventListener('pointerup', endDrag);
+  window.addEventListener('pointercancel', () => endDrag(null));
+  window.addEventListener('keydown', event => {
+    if (event.key !== 'Escape') return;
+    if (graph.drag) endDrag(null);
+    else if (!document.querySelector('dialog[open]') && graph.drawer) closeDrawer();
+  });
+  render();
+  if (graph.mode === 'local') discover();
+})();

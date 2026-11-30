@@ -1,0 +1,18 @@
+name: "Bug / 问题反馈"
+description: "Report a reproducible problem with megaworking"
+labels: [bug]
+body:
+  - type: input
+    id: environment
+    attributes:
+      label: "Environment / 环境"
+      placeholder: "Windows 11, Python 3.13, Codex CLI x.y.z, OpenCode x.y.z"
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: "Steps, expected and actual result / 复现步骤与预期"
+      description: "Use demo data or synthetic examples. Do not post private chat logs, project paths, or secrets."
+    validations:
+      required: true

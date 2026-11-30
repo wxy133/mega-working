@@ -1,0 +1,34 @@
+# megaworking
+
+**Switch coding agents without starting over.** Drag a session onto another agent, review the short handoff, and open a fresh session in the same local folder. If the chat has grown too long, hand it back to the same agent.
+
+![Drag a demo session from Codex to OpenCode and confirm the handoff](assets/galaxy-demo.gif)
+
+[简体中文](README.md) · [Contribute](CONTRIBUTING.md) · [Benchmark notes](docs/acceptance.md)
+
+## Try it
+
+Install Python 3.10+ and Git. No Python packages or API keys are needed for the demo.
+
+```powershell
+git clone https://github.com/wxy133/mega-working.git
+cd mega-working
+.\megaworking.cmd ui
+```
+
+Open **Demo (演示)** to try a handoff without installing an agent. In **Local (本机)** mode, select a detected agent, then drag a session from the list at the right. You can also use the arrow on a session to choose a recipient that is not installed.
+
+| Tools | Read local sessions | Receive handoffs |
+| --- | --- | --- |
+| Codex CLI, OpenCode, Claude Code | Yes | Fresh CLI session with the handoff in the original folder |
+| Gemini CLI, Antigravity CLI, Cursor CLI, GitHub Copilot CLI | No | Fresh CLI session with the handoff in the original folder |
+| Grok Build | No | Open CLI in the original folder, then paste the copied handoff |
+| Trae, web chat tools, other tools | No | Copy the handoff to a new chat |
+
+Automatic launch is currently Windows-only. Run `python3 handoff.py ui` on macOS or Linux for the demo and copy workflow. The newer CLI integrations were verified against fixtures and argument contracts, not signed-in end-to-end model runs.
+
+## What gets transferred
+
+Only a bounded task packet, up to 6,000 UTF-8 bytes. The source chat is not moved or closed. The local service does not call a model to prepare a handoff or automatically send it to a browser chat. The selected agent uses its own account when you start a new session.
+
+Want to improve an adapter or share a reproducible test? See the [contribution guide](CONTRIBUTING.md). The original code and documentation use the [MIT license](LICENSE).

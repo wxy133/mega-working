@@ -1,0 +1,6 @@
+[
+  {"id": "sample-a", "items": []},
+  {"id": "sample-b", "items": ["ready"]},
+  {"id": "sample-c", "items": {"status": "ready"}},
+  {"id": "sample-d", "items": ["ready", "pending"]}
+]

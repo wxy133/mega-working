@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-labelledby="title">
+  <title id="title">megaworking relay mark</title>
+  <g transform="rotate(-12 128 128)" fill="#3457dc">
+    <path d="M48 119c0-41 33-74 74-74h49c8 0 13 9 8 16l-24 32c-5 7-12 11-21 11h-12c-15 0-27 12-27 27v26c0 8-7 13-14 10-21-10-33-27-33-48Z"/>
+    <path fill="#e25d3d" transform="rotate(180 128 128)" d="M48 119c0-41 33-74 74-74h49c8 0 13 9 8 16l-24 32c-5 7-12 11-21 11h-12c-15 0-27 12-27 27v26c0 8-7 13-14 10-21-10-33-27-33-48Z"/>
+  </g>
+</svg>
