@@ -29,8 +29,10 @@ STATIC = {"/": (WEB / "index.html", "text/html; charset=utf-8"),
           "/icon.svg": (h.APP.parent / "assets" / "handoff-icon.svg", "image/svg+xml")}
 
 
-def discover_agents():
-    agents = {key: agent_tools.probe(key)[0] for key, tool in agent_tools.TOOLS.items() if tool.kind == "cli"}
+def discover_agents(probes=None):
+    if probes is None:
+        probes = {key: agent_tools.probe(key) for key, tool in agent_tools.TOOLS.items() if tool.command}
+    agents = {key: detected for key, (detected, _) in probes.items()}
     agents["trae"] = False
     if os.name != "nt":
         return agents
@@ -80,7 +82,16 @@ def launch_session(preview, target):
     if os.name != "nt":
         raise h.HandoffError("此系统请复制交接包，在目标工具的新会话中提交。")
     args = agent_tools.launch_args(target, preview["packet"])
-    subprocess.Popen(args, cwd=preview["directory"], creationflags=subprocess.CREATE_NEW_CONSOLE, shell=False)
+    try:
+        process = subprocess.Popen(args, cwd=preview["directory"], creationflags=subprocess.CREATE_NEW_CONSOLE, shell=False)
+    except OSError:
+        raise h.HandoffError("无法启动目标工具。请重新检测，或复制交接包后手动打开。") from None
+    try:
+        code = process.wait(timeout=0.35)
+    except subprocess.TimeoutExpired:
+        return
+    if code:
+        raise h.HandoffError(f"目标工具启动后退出（退出码 {code}）。请检查目标工具，或复制交接包。")
 
 
 def mutate(action, data):
@@ -159,8 +170,11 @@ class Handler(BaseHTTPRequestHandler):
             path, mime = STATIC[self.path]
             return self.send_body(200, mime, path.read_bytes())
         if self.path == "/api/boot":
-            launchers = {key: os.name == "nt" and bool(agent_tools.probe(key)[1]) for key in agent_tools.TOOLS}
+            probes = {key: agent_tools.probe(key) for key, tool in agent_tools.TOOLS.items() if tool.command}
+            states = {key: agent_tools.launcher_state(key, *probes.get(key, (False, None))) for key in agent_tools.TOOLS}
+            launchers = {key: state == "ready" for key, state in states.items()}
             return self.send_json({"cwd": str(Path.cwd()), "limit": h.PROMPT_LIMIT, "launchers": launchers,
+                                   "launcherStates": states, "agents": discover_agents(probes),
                                    "catalog": agent_tools.catalog(agent_sessions.ADAPTERS)})
         if self.path == "/api/agents":
             return self.send_json(discover_agents())

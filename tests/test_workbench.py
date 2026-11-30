@@ -78,3 +78,22 @@ class WorkbenchTests(unittest.TestCase):
             response = client.getresponse()
             self.assertEqual(response.status, 200)
             self.assertEqual(json.loads(response.read()), {"codex": True, "opencode": False, "trae": False})
+
+    def test_boot_derives_status_and_readiness_from_one_scan(self):
+        client = HTTPConnection("127.0.0.1", self.server.server_port, timeout=12)
+        self.addCleanup(client.close)
+        probes = {"codex": (True, ["private/path/codex.exe"]), "opencode": (True, None)}
+        with patch("agent_tools._windows", return_value=True), patch(
+                "agent_tools.probe", side_effect=lambda key: probes.get(key, (False, None))) as probe:
+            client.request("GET", "/api/boot")
+            response = client.getresponse()
+            raw = response.read()
+        self.assertEqual(response.status, 200)
+        boot = json.loads(raw)
+        self.assertEqual(boot["limit"], 6000)
+        self.assertNotIn(b"private/path/codex.exe", raw)
+        for tool, state, found, ready in [("codex", "ready", True, True), ("opencode", "unsupported-launcher", True, False),
+                                          ("claude", "not-found", False, False)]:
+            with self.subTest(tool=tool):
+                self.assertEqual(sum(call.args == (tool,) for call in probe.call_args_list), 1)
+                self.assertEqual((boot["launcherStates"][tool], boot["agents"][tool], boot["launchers"][tool]), (state, found, ready))

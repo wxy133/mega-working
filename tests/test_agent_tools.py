@@ -1,5 +1,6 @@
 import os
 from pathlib import Path
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -42,13 +43,26 @@ class AgentToolTests(unittest.TestCase):
         for target, flags in {'codex': [], 'opencode': ['--prompt'], 'claude': [],
                               'gemini': ['--prompt-interactive'], 'antigravity': ['-i'],
                               'cursor': [], 'copilot': ['-i'], 'grok': None}.items():
-            with self.subTest(target=target), patch('agent_tools.probe', return_value=(True, ['tool.exe'])):
+            with self.subTest(target=target), patch('agent_tools._windows', return_value=True), patch(
+                    'agent_tools.probe', return_value=(True, ['tool.exe'])):
                 self.assertEqual(agent_tools.launch_args(target, packet),
                                  ['tool.exe'] + ([*flags, packet] if flags is not None else []))
         for target in ('grok-web', 'trae', 'other', 'arbitrary', []):
             with patch('agent_tools.probe') as probe, self.assertRaises(h.HandoffError):
                 agent_tools.launch_args(target, packet)
                 probe.assert_not_called()
+
+    def test_known_cli_distinguishes_missing_shim_and_unsupported_platform(self):
+        with tempfile.TemporaryDirectory() as temp, patch('agent_tools._windows', return_value=True), patch(
+                'agent_tools._candidate_dirs', return_value=[Path(temp)]):
+            self.assertEqual(agent_tools.launcher_state('codex', *agent_tools.probe('codex')), 'not-found')
+            (Path(temp) / 'codex.cmd').touch()
+            self.assertEqual(agent_tools.launcher_state('codex', *agent_tools.probe('codex')), 'unsupported-launcher')
+            with self.assertRaisesRegex(h.HandoffError, '暂不兼容'):
+                agent_tools.launch_args('codex', 'packet')
+        with patch('agent_tools._windows', return_value=False), patch(
+                'agent_tools.shutil.which', return_value=str(Path.home() / 'bin' / 'codex')):
+            self.assertEqual(agent_tools.launcher_state('codex', *agent_tools.probe('codex')), 'manual-platform')
 
     def test_catalog_distinguishes_local_sources_launchers_and_web(self):
         catalog = agent_tools.catalog(workbench.agent_sessions.ADAPTERS)
@@ -61,6 +75,20 @@ class AgentToolTests(unittest.TestCase):
     def test_starts_only_in_verified_directory(self):
         preview = {'packet': 'bounded\ncontext', 'directory': r'D:\real worktree'}
         with patch('agent_tools.probe', return_value=(True, ['claude.exe'])), patch('workbench.subprocess.Popen') as popen:
+            popen.return_value.wait.side_effect = subprocess.TimeoutExpired('claude.exe', 0.35)
             workbench.launch_session(preview, 'claude')
             popen.assert_called_once_with(['claude.exe', preview['packet']], cwd=preview['directory'],
                                           creationflags=workbench.subprocess.CREATE_NEW_CONSOLE, shell=False)
+
+    @unittest.skipUnless(os.name == 'nt', 'Windows console launch')
+    def test_launch_failures_leave_copy_fallback_without_disclosing_local_path(self):
+        preview = {'packet': 'bounded\ncontext', 'directory': r'D:\real worktree'}
+        with patch('agent_tools.probe', return_value=(True, ['claude.exe'])), patch('workbench.subprocess.Popen') as popen:
+            popen.return_value.wait.return_value = 7
+            with self.assertRaisesRegex(h.HandoffError, '退出码 7'):
+                workbench.launch_session(preview, 'claude')
+            popen.side_effect = OSError(preview['directory'])
+            with self.assertRaises(h.HandoffError) as failure:
+                workbench.launch_session(preview, 'claude')
+            self.assertNotIn(preview['directory'], str(failure.exception))
+            self.assertIn('复制交接包', str(failure.exception))

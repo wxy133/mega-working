@@ -16,7 +16,7 @@
   <header class="top">
     <div class="top-inner">
       <a class="brand" href="#galaxy" aria-label="megaworking 星图"><img src="./icon.svg" alt="" width="32" height="32">megaworking</a>
-      <a id="demo-install" class="button neutral" href="https://github.com/wxy133/mega-working#quick-start" hidden>在本机使用<svg aria-hidden="true"><use href="./icons.svg#arrow-right"/></svg></a>
+      <a id="demo-install" class="button neutral" href="https://github.com/wxy133/mega-working#快速开始" hidden>在本机使用<svg aria-hidden="true"><use href="./icons.svg#arrow-right"/></svg></a>
     </div>
   </header>
   <main>
@@ -72,10 +72,10 @@
     <div class="review-directory"><svg aria-hidden="true"><use href="./icons.svg#folder-git-2"/></svg><span id="review-directory"></span></div>
     <div class="review-block"><header><h3><svg><use href="./icons.svg#file-text"/></svg>任务交接包</h3><span id="review-bytes"></span></header><p id="review-goal"></p><p id="review-next"></p><p id="review-report" hidden></p><details id="review-packet-details"><summary>查看交接包原文</summary><pre id="review-packet" tabindex="0"></pre></details></div>
     <div class="review-block"><header><h3><svg><use href="./icons.svg#sparkles"/></svg>Skill 草稿</h3><span id="review-evidence"></span></header><p id="review-skill-state"></p><details id="review-skill-details" hidden><summary>查看草稿</summary><pre id="review-skill-text"></pre></details></div>
-    <footer class="review-actions"><p id="review-note" aria-live="polite"></p><div><a id="review-web" class="button neutral" target="_blank" rel="noopener noreferrer" hidden>打开网页<svg aria-hidden="true"><use href="./icons.svg#arrow-right"/></svg></a><button type="button" class="button neutral" id="review-copy" hidden>复制交接包</button><button type="button" class="button primary" id="review-commit"></button></div></footer>
+    <footer class="review-actions"><p id="review-note" aria-live="polite"></p><div><a id="review-docs" class="button neutral" target="_blank" rel="noopener noreferrer" hidden>官方安装<svg aria-hidden="true"><use href="./icons.svg#arrow-right"/></svg></a><button type="button" class="button neutral" id="review-refresh" title="重新检测工具" aria-label="重新检测工具" hidden><svg><use href="./icons.svg#refresh-cw"/></svg></button><a id="review-web" class="button neutral" target="_blank" rel="noopener noreferrer" hidden>打开网页<svg aria-hidden="true"><use href="./icons.svg#arrow-right"/></svg></a><button type="button" class="button neutral" id="review-copy" hidden>复制交接包</button><button type="button" class="button primary" id="review-commit"></button></div></footer>
   </dialog>
   <dialog id="agent-catalog" aria-labelledby="catalog-title">
-    <header class="review-head"><div><p class="eyebrow" id="catalog-count" aria-live="polite"></p><h2 id="catalog-title">工具目录</h2></div><button type="button" id="catalog-close" class="button text-button" title="关闭工具目录" aria-label="关闭工具目录"><svg><use href="./icons.svg#x"/></svg></button></header>
+    <header class="review-head"><div><p class="eyebrow" id="catalog-count" aria-live="polite"></p><h2 id="catalog-title">工具目录</h2></div><div class="catalog-actions"><button type="button" id="catalog-refresh" class="button neutral" title="重新检测工具" aria-label="重新检测工具"><svg><use href="./icons.svg#refresh-cw"/></svg></button><button type="button" id="catalog-close" class="button text-button" title="关闭工具目录" aria-label="关闭工具目录"><svg><use href="./icons.svg#x"/></svg></button></div></header>
     <div id="catalog-list"></div>
   </dialog>
   <div id="map-ghost" class="map-ghost" aria-hidden="true" hidden></div>

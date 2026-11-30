@@ -157,7 +157,8 @@
 #review-skill-text { max-height: 184px; }
 .review-actions { align-items: end; flex-wrap: wrap; border-top: 1px solid var(--line); padding-top: 12px; }
 .review-actions p { flex: 1 1 110px; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
-.review-actions > div { margin-left: auto; display: flex; gap: 6px; }
+.review-actions > div, .catalog-actions { display: flex; gap: 6px; }
+.review-actions > div { margin-left: auto; flex-wrap: wrap; justify-content: end; }
 #agent-catalog { width: min(100% - 28px, 640px); padding: 20px 23px; }
 #agent-catalog[open] { animation: review-enter .17s ease-out both; }
 #agent-catalog h2 { font-size: 22px; }

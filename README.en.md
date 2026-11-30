@@ -27,6 +27,8 @@ Open **Demo (演示)** to try a handoff without installing an agent. In **Local 
 
 Automatic launch is currently Windows-only. Run `python3 handoff.py ui` on macOS or Linux for the demo and copy workflow. The newer CLI integrations were verified against fixtures and argument contracts, not signed-in end-to-end model runs.
 
+The target picker distinguishes a missing CLI, an incompatible launcher, and a platform that requires manual launch. Install from the official docs and rescan, or copy the packet. If launching fails, the preview stays open so you can copy the same packet without redragging the session.
+
 ## What gets transferred
 
 Only a bounded task packet, up to 6,000 UTF-8 bytes. The source chat is not moved or closed. The local service does not call a model to prepare a handoff or automatically send it to a browser chat. The selected agent uses its own account when you start a new session.

@@ -22,8 +22,10 @@ class Tool:
 
 
 TOOLS = {
-    'codex': Tool('Codex', 'https://developers.openai.com/codex/cli', command='codex'),
-    'opencode': Tool('OpenCode', 'https://opencode.ai/docs/cli/', command='opencode', flags=('--prompt',)),
+    'codex': Tool('Codex', 'https://developers.openai.com/codex/cli', command='codex',
+                  npm_entries=('@openai/codex/bin/codex.js',)),
+    'opencode': Tool('OpenCode', 'https://opencode.ai/docs/cli/', command='opencode', flags=('--prompt',),
+                     npm_entries=('opencode-ai/bin/opencode',)),
     'trae': Tool('Trae', 'https://www.trae.ai/', kind='desktop'),
     'claude': Tool('Claude Code', 'https://code.claude.com/docs/en/setup', command='claude',
                    npm_entries=('@anthropic-ai/claude-code/bin/claude.exe', '@anthropic-ai/claude-code/cli.js'),
@@ -66,19 +68,14 @@ def probe(target):
     tool = TOOLS.get(target)
     if not tool or not tool.command:
         return False, None
-    if target in h.TARGETS:
-        try:
-            return True, h.target_command(target)
-        except h.HandoffError:
-            return False, None
     if not _windows():
         path = shutil.which(tool.command)
-        return bool(path), None
+        return bool(path and Path(path).is_absolute()), None
 
+    folders = [folder for folder in dict.fromkeys(_candidate_dirs(tool)) if folder.is_absolute()
+               and not (target == 'copilot' and folder.name.casefold() == 'copilot-shim')]
     detected = False
-    for folder in dict.fromkeys(_candidate_dirs(tool)):
-        if not folder.is_absolute() or (target == 'copilot' and folder.name.casefold() == 'copilot-shim'):
-            continue
+    for folder in folders:
         exe = folder / (tool.command + '.exe')
         if exe.is_file():
             return True, [str(exe)]
@@ -91,11 +88,20 @@ def probe(target):
                 continue
             if path.suffix == '.exe':
                 return True, [str(path)]
-            adjacent = folder / 'node.exe'
-            node = str(adjacent) if adjacent.is_file() else shutil.which('node.exe')
-            if node and Path(node).is_absolute():
-                return True, [node, str(path)]
+            node = next((base / 'node.exe' for base in (folder, *folders) if (base / 'node.exe').is_file()), None)
+            if node:
+                return True, [str(node), str(path)]
     return detected, None
+
+
+def launcher_state(target, detected, command):
+    if not supports_launch(target):
+        return 'copy-only'
+    if not detected:
+        return 'not-found'
+    if not _windows():
+        return 'manual-platform'
+    return 'ready' if command else 'unsupported-launcher'
 
 
 def supports_launch(target):
@@ -105,9 +111,13 @@ def supports_launch(target):
 def launch_args(target, packet):
     if not supports_launch(target):
         raise h.HandoffError('请选择支持自动启动的目标。')
-    _, command = probe(target)
-    if not command:
-        raise h.HandoffError('找不到可用的启动程序。请重新检测，或复制交接包。')
+    detected, command = probe(target)
+    state = launcher_state(target, detected, command)
+    if state != 'ready':
+        reasons = {'not-found': '未找到目标 CLI，请重新检测或复制交接包。',
+                   'manual-platform': '此系统请复制交接包，在目标工具的新会话中提交。',
+                   'unsupported-launcher': '启动入口暂不兼容，请手动打开目标工具并粘贴交接包。'}
+        raise h.HandoffError(reasons[state])
     tool = TOOLS[target]
     return command if tool.paste else [*command, *tool.flags, packet]
 

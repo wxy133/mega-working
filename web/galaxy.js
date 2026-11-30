@@ -33,10 +33,9 @@
   const flight = $('map-flight');
   const ghost = $('map-ghost');
   let launchers = {};
+  let launcherStates = {};
   let catalog = {};
-  let catalogFault = false;
   let byteLimit = 6000;
-  let probingLaunchers = false;
   let ghostTimer;
   let pulseTimer;
   let delivery;
@@ -211,38 +210,27 @@
     renderDrawer();
   }
 
-  async function probeLaunchers() {
-    probingLaunchers = true;
-    catalogFault = false;
-    try {
-      const boot = await api('boot');
-      launchers = boot.launchers;
-      catalog = boot.catalog || {};
-      byteLimit = boot.limit;
-    } catch {
-      launchers = {};
-      catalogFault = !Object.keys(catalog).length;
-    } finally {
-      probingLaunchers = false;
-      if (graph.review && !graph.review.isDemo && !graph.review.busy) fillTargets(graph.review, $('review-target').value);
-      if (!graph.review?.busy) reviewControls();
-    }
-  }
-
   async function discover() {
     if (hostedDemo || graph.scanning) return;
     if (graph.drag) endDrag(null);
     graph.scanning = true;
     graph.fault = false;
     render();
-    const boot = probeLaunchers();
+    if ($('agent-catalog').open) renderCatalog();
+    reviewControls();
     try {
-      graph.found = await api('agents');
+      const boot = await api('boot');
+      launchers = boot.launchers;
+      launcherStates = boot.launcherStates;
+      catalog = boot.catalog;
+      graph.found = boot.agents;
+      byteLimit = boot.limit;
     } catch {
+      launchers = {};
+      launcherStates = {};
       graph.found = null;
       graph.fault = true;
     } finally {
-      await boot;
       graph.scanning = false;
       if (graph.drag) endDrag(null);
       if (graph.drawer && !visibleIds().includes(graph.drawer)) graph.drawer = null;
@@ -454,6 +442,14 @@
     return !launchers[id] ? '复制' : catalog[id]?.paste ? '启动后粘贴' : '自动启动';
   }
 
+  function launcherIssue(id) {
+    return {
+      'not-found': '未找到 CLI',
+      'unsupported-launcher': '启动入口不兼容',
+      'manual-platform': '此系统不支持自动启动',
+    }[launcherStates[id]];
+  }
+
   function fillTargets(review, chosen) {
     const select = $('review-target');
     const source = review.ref.agent;
@@ -475,8 +471,9 @@
 
   function renderCatalog() {
     const list = $('catalog-list');
-    if (graph.scanning || catalogFault || !Object.keys(catalog).length) {
-      set('catalog-count', catalogFault ? '目录加载失败' : '正在检测本机工具');
+    $('catalog-refresh').disabled = graph.scanning;
+    if (graph.scanning || graph.fault || !Object.keys(catalog).length) {
+      set('catalog-count', graph.fault ? '目录加载失败' : '正在检测本机工具');
       list.replaceChildren();
       return;
     }
@@ -484,10 +481,9 @@
     const rows = Object.entries(catalog).map(([id, tool]) => {
       const row = node('li', null, 'catalog-row');
       const text = node('div');
-      const seen = tool.kind === 'web' ? '网页' : tool.kind === 'manual' ? '通用' : graph.found?.[id] ? '已检测' :
-        graph.fault ? '检测失败' : '未检测到';
-      const receive = tool.native && !graph.found?.[id] ? (tool.paste ? '安装后启动，需粘贴' : '安装后可自动启动') : handoffMode(id);
-      const support = [seen, tool.source ? '支持读取会话' : '', receive].filter(Boolean).join(' · ');
+      const seen = launcherIssue(id) || (tool.kind === 'web' ? '网页' : tool.kind === 'manual' ? '通用' :
+        graph.found?.[id] ? '已检测' : '未检测到');
+      const support = [seen, tool.source ? '支持读取会话' : '', handoffMode(id)].filter(Boolean).join(' · ');
       text.append(node('strong', tool.name), node('small', support));
       if (tool.note) text.append(node('small', tool.note));
       row.append(mark(id), text);
@@ -514,29 +510,39 @@
     const target = $('review-target').value;
     const launchable = reviewCanLaunch(review, target);
     const paste = launchable && catalog[target]?.paste;
+    const state = launcherStates[target];
     const web = $('review-web');
     web.hidden = review.isDemo || catalog[target]?.kind !== 'web';
     if (!web.hidden) web.href = catalog[target].docs;
     const copied = !web.hidden && review.copiedTarget === target;
-    const waiting = !review.isDemo && probingLaunchers;
+    const waiting = !review.isDemo && graph.scanning;
+    const docs = $('review-docs');
+    const recheck = $('review-refresh');
+    docs.hidden = review.isDemo || waiting || state !== 'not-found' || !catalog[target]?.docs;
+    if (!docs.hidden) docs.href = catalog[target].docs;
+    recheck.hidden = review.isDemo || !(state === 'not-found' || state === 'unsupported-launcher' || graph.fault || review.actionError);
+    recheck.disabled = waiting || review.busy;
     $('review-copy').hidden = !launchable;
     set('review-commit', review.isDemo ? '完成演示' : paste ? '复制并启动' :
       launchable ? '启动新会话' : copied ? '再次复制' : '复制交接包');
-    set('review-note', review.error || (review.preparing ? '正在整理本机交接包…' : waiting ? '正在检测启动方式…' : review.isDemo ? '不启动 Agent，不写入文件。' :
-      paste ? '在原目录启动，请在新会话里粘贴。' : launchable ? '原会话不变。' :
-        copied ? '已复制。打开网页后粘贴到新会话。' :
-          !web.hidden ? '只复制，不会自动上传或访问本机目录。' : '需在目标工具中新建会话。'));
+    set('review-note', review.error || (review.preparing ? '正在整理本机交接包…' : waiting ? '正在检测启动方式…' :
+      review.actionError || (review.isDemo ? '不启动 Agent，不写入文件。' : paste ? '在原目录启动，请在新会话里粘贴。' :
+        launchable ? '在原目录启动；原会话不变。' : copied ? '已复制。打开网页后粘贴到新会话。' :
+          !web.hidden ? '只复制，不会自动上传或访问本机目录。' : graph.fault ? '检测失败，仍可复制交接包。' :
+            state === 'not-found' ? '未找到 CLI。可以安装后重新检测，或先复制交接包。' :
+              launcherIssue(target) ? `${launcherIssue(target)}，请复制交接包后手动打开目标工具。` : '需在目标工具中新建会话。')));
     for (const id of ['review-copy', 'review-commit']) $(id).disabled = review.busy || review.preparing || waiting || !review.packet;
     for (const id of ['review-close', 'review-target']) $(id).disabled = review.busy;
   }
 
   async function commitReview(copyOnly = false) {
     const review = graph.review;
-    if (!review || review.busy || review.preparing || !review.packet || (!review.isDemo && probingLaunchers)) return;
+    if (!review || review.busy || review.preparing || !review.packet || (!review.isDemo && graph.scanning)) return;
     const target = $('review-target').value;
     const launch = !copyOnly && reviewCanLaunch(review, target);
     const paste = launch && catalog[target]?.paste;
     review.busy = true;
+    review.actionError = '';
     reviewControls();
     try {
       if (!review.isDemo && (!launch || paste) && !await copyText(review.packet, $('review-packet'))) {
@@ -545,8 +551,8 @@
       if (launch) await api('session-launch', { ...review.ref, stamp: review.stamp, target });
     } catch (error) {
       review.busy = false;
+      review.actionError = error.message;
       reviewControls();
-      set('review-note', error.message);
       return;
     }
     review.confirmed = true;
@@ -629,10 +635,11 @@
   $('galaxy-demo').addEventListener('click', () => chooseMode('demo'));
   $('galaxy-catalog').addEventListener('click', () => {
     $('agent-catalog').showModal();
-    if (!graph.scanning && (!graph.found || catalogFault)) discover();
+    if (!graph.scanning && !graph.found) discover();
     renderCatalog();
   });
   $('catalog-close').addEventListener('click', () => $('agent-catalog').close());
+  $('catalog-refresh').addEventListener('click', discover);
   $('galaxy-refresh').addEventListener('click', () => {
     discover();
     if (canRead(graph.drawer)) loadSessions(graph.drawer, true);
@@ -640,7 +647,14 @@
   $('review-close').addEventListener('click', () => $('galaxy-review').close());
   $('review-commit').addEventListener('click', () => commitReview());
   $('review-copy').addEventListener('click', () => commitReview(true));
-  $('review-target').addEventListener('change', reviewControls);
+  $('review-refresh').addEventListener('click', () => {
+    graph.review.actionError = '';
+    discover();
+  });
+  $('review-target').addEventListener('change', () => {
+    graph.review.actionError = '';
+    reviewControls();
+  });
   $('galaxy-review').addEventListener('cancel', event => { if (graph.review?.busy) event.preventDefault(); });
   $('galaxy-review').addEventListener('close', () => {
     if (!graph.review?.confirmed) status('未交接');
