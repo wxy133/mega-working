@@ -19,6 +19,8 @@
 
 动图使用演示数据。megaworking 在本机整理交接包，限制为 **6,000 UTF-8 字节**，不发送全量历史，也不另调模型做总结。
 
+[Codex ↔ OpenCode 双向实测](docs/acceptance.md#codex-opencode-round-trip)：用真实 CLI 和本机模型验证原目录、新会话和两项预设任务事实。示例与复跑命令公开，不用个人会话。
+
 <a id="use-cases"></a>
 
 ## 使用场景

@@ -1,5 +1,24 @@
 # 交接验收
 
+<a id="codex-opencode-round-trip"></a>
+
+## Codex 与 OpenCode 双向接手
+
+2026-11-30 在 Windows x64 上测试，Codex CLI `0.171.0-alpha.13.2`、OpenCode `1.19.6`，两个工具都使用本机 Ollama 的 `qwen2.5:7b`。测试用两个临时项目和独立的会话存储，不读取个人会话。每个方向都由真实来源 CLI 写入一个合成会话，megaworking 读出最近任务和目录，再让另一工具在同一目录开新会话。接手方收到交接包和一条固定的验收提问，用两个预设事实来评分：夹具 ID 和是否允许编辑。
+
+| 方向 | 交接包 | 预设事实 | 接收端报告的 token |
+| --- | ---: | ---: | --- |
+| Codex → OpenCode | 800 UTF-8 字节 | 2/2 | `input`: 353；`cache.read`: 3；`output`: 20 |
+| OpenCode → Codex | 655 UTF-8 字节 | 2/2 | `input_tokens`: 1,311；`cached_input_tokens`: 1,011；`output_tokens`: 20 |
+
+验收同时检查两个工具确实各自写入新会话记录、来源会话仍在、项目夹具文件没有变化。调用的是非交互 CLI，不验证拖拽后 Windows 交互终端的呈现，也不使用云模型账号。每个方向各跑一次；保留两端各自报告的字段，数量包含测试提问及工具自身上下文，不是纯包分词，也不能拿来计算工具间的成本差。结果不代表其他版本或真实项目命中率。
+
+已安装对应 CLI 和 Ollama `qwen2.5:7b` 时可复跑。传入实际的两个可执行文件路径，CPU 本机模型可能需要数分钟。
+
+```powershell
+python scripts/check_cross_agent.py C:\path\to\codex.exe C:\path\to\opencode.exe
+```
+
 <a id="opencode-cli-round-trip"></a>
 
 ## OpenCode CLI 合成会话接手

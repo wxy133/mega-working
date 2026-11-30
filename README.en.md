@@ -6,6 +6,8 @@
 
 [Try the live demo](https://wxy133.github.io/mega-working/?lang=en) · [简体中文](README.md) · [Contribute](CONTRIBUTING.md) · [Benchmark notes](docs/acceptance.md)
 
+[Reproduce a Codex ↔ OpenCode handoff](docs/acceptance.md#codex-opencode-round-trip) with real CLIs and local Ollama. Both directions were checked in fresh sessions using temporary projects and synthetic task facts, without using personal chats.
+
 ## Try it
 
 **Windows x64:** [Download the portable ZIP](https://github.com/wxy133/mega-working/releases/download/v0.3.1/megaworking-windows-x64.zip), extract it, and double-click `megaworking.cmd`. The map opens in your browser; close the command window to stop it. No separate Python or Git install is needed for the map. Install and sign into your target agent separately. [Release notes and checksum](https://github.com/wxy133/mega-working/releases/tag/v0.3.1).
