@@ -231,7 +231,7 @@ class AgentSessionTests(unittest.TestCase):
         self.assertEqual(preview['report'], '')
         self.assertNotIn('SYNTHETIC_ONLY', preview['packet'])
         self.assertNotIn('TOOL_ONLY', preview['packet'])
-        self.assertFalse(sessions.list_sessions('trae')['supported'])
+        self.assertFalse(sessions.list_sessions('grok')['supported'])
 
     def test_launch_reloads_same_preview_and_ignores_client_directory(self):
         self.opencode_store()

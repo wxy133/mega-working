@@ -93,15 +93,19 @@ def snapshot(root):
     }
 
 
-def location(root):
+def state_directory():
     base = os.environ.get("MEGAWORKING_HOME") or os.environ.get("FLOWINGWORK_HOME") or os.environ.get("HANDOFF_HOME")
     if not base:
         parent = (Path(os.environ.get("LOCALAPPDATA") or Path.home()) if os.name == "nt"
                   else Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local" / "state"))
         legacy = parent / ("Handoff" if os.name == "nt" else "handoff")
         base = legacy if legacy.is_dir() else parent / ("megaworking" if os.name == "nt" else "megaworking")
+    return Path(base).expanduser().resolve()
+
+
+def location(root):
     identity = hashlib.sha256(os.path.normcase(str(root)).encode("utf-8")).hexdigest()
-    return Path(base).expanduser().resolve() / "worktrees" / identity / "checkpoint.json"
+    return state_directory() / "worktrees" / identity / "checkpoint.json"
 
 
 def blank():
@@ -327,6 +331,12 @@ def parser():
     save.add_argument("--source", choices=SOURCES, default="manual")
     save.add_argument("--file", type=Path, help="read UTF-8 JSON; omit to read stdin")
     save.add_argument("--new-task", action="store_true", help="replace the task but keep workspace pins")
+    capture = commands.add_parser("capture", help="add a short Trae checkpoint to the star map from this folder")
+    capture.add_argument("source", choices=("trae",))
+    capture_input = capture.add_mutually_exclusive_group()
+    capture_input.add_argument("--clipboard", action="store_true", help="read UTF-8 JSON from the Windows clipboard")
+    capture_input.add_argument("--file", type=Path, help="read UTF-8 JSON instead of stdin")
+    capture_input.add_argument("--clear", action="store_true", help="remove the saved card for this folder")
     prompt = commands.add_parser("prompt", help="print the exact bounded payload for manual continuation")
     prompt.add_argument("--revision", type=int, help="require the selected checkpoint revision")
     resume = commands.add_parser("continue", help="open a fresh session in the selected CLI")
@@ -379,6 +389,23 @@ def run(args):
     if args.action == "ui":
         from workbench import serve
         return serve(args.port, args.no_browser)
+    if args.action == "capture":
+        from agent_sessions import capture_trae
+        from captures import clear, read_clipboard
+        directory = Path.cwd().resolve(strict=True)
+        if args.clear:
+            emit("Cleared this folder's Trae card." if clear(directory) else "No Trae card saved for this folder.")
+            return 0
+        if args.clipboard:
+            update = read_clipboard()
+        elif args.file:
+            with args.file.open("rb") as stream:
+                update = read_json(stream, "Capture")
+        else:
+            update = read_json(sys.stdin.buffer, "Capture")
+        capture_trae(directory, update)
+        emit("Saved one Trae checkpoint. Open Trae in the local star map to drag the card.")
+        return 0
     if args.action == "flows":
         import routines
         if args.operation == "observe":
@@ -447,4 +474,5 @@ def main():
 
 
 if __name__ == "__main__":
+    sys.modules.setdefault("handoff", sys.modules[__name__])
     raise SystemExit(main())

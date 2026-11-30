@@ -23,11 +23,14 @@ Open **Demo (演示)** to try a handoff without installing an agent. In **Local 
 | Codex CLI, OpenCode, Claude Code | Yes | Fresh CLI session with the handoff in the original folder |
 | Gemini CLI, Antigravity CLI, Cursor CLI, GitHub Copilot CLI | No | Fresh CLI session with the handoff in the original folder |
 | Grok Build | No | Open CLI in the original folder, then paste the copied handoff |
-| Trae, web chat tools, other tools | No | Copy the handoff to a new chat |
+| Trae | Explicit checkpoint import; no chat-store access | Copy the handoff to a new chat |
+| Web chat tools, other tools | No | Copy the handoff to a new chat |
 
 Automatic launch is currently Windows-only. Run `python3 handoff.py ui` on macOS or Linux for the demo and copy workflow. The newer CLI integrations were verified against fixtures and argument contracts, not signed-in end-to-end model runs.
 
 The target picker distinguishes a missing CLI, an incompatible launcher, and a platform that requires manual launch. Install from the official docs and rescan, or copy the packet. If launching fails, the preview stays open so you can copy the same packet without redragging the session.
+
+**Trae to Codex or OpenCode:** copy a small JSON checkpoint with `goal` and `next`, then run `megaworking.cmd capture trae --clipboard` from Trae's project terminal on Windows. Use the command's full path if it is not on your PATH. Open the Trae node and drag the new card. The directory comes from the terminal, not from Git or the JSON. [Example and data retention](docs/workflows.md#trae-capture).
 
 ## Save a repeated task as a Skill
 

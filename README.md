@@ -28,7 +28,7 @@
 | 准备从 Codex 切到 OpenCode | 把 Codex 会话拖到 OpenCode | OpenCode 在同一目录开新会话 |
 | OpenCode 聊太长，开个干净会话 | 把会话拖回 OpenCode | 不更换工具，也不重读旧对话 |
 | OpenCode 切回 Codex，或 Codex 同工具重开 | 把会话拖到 Codex | Codex 在会话原目录接手 |
-| Trae 的现有任务接到 Codex | 星图尚不支持读取 Trae 会话；CLI 支持保存短检查点后 `continue codex` | 只传任务状态，不导入 Trae 对话 |
+| Trae 的现有任务接到 Codex | 在 Trae 项目终端[导入短检查点](docs/workflows.md#trae-capture)，再把卡片拖给 Codex | 自动使用终端的项目目录，不读 Trae 聊天库 |
 
 <a id="quick-start"></a>
 
@@ -63,7 +63,8 @@ cd mega-working
 | Codex CLI、OpenCode、Claude Code | 支持 | 在原目录启动交互式新会话，并传入短交接包 |
 | Gemini CLI、Antigravity CLI、Cursor CLI、独立 GitHub Copilot CLI | 未接入 | 在原目录启动交互式新会话，并传入短交接包 |
 | Grok Build | 未接入 | 在原目录启动 CLI，同时复制交接包，手动粘贴 |
-| Trae、Claude / Grok / Gemini / ChatGPT 网页版、其他工具 | 未接入 | 只复制交接包，不模拟网页输入，不自动上传 |
+| Trae | [手动导入的检查点](docs/workflows.md#trae-capture)，不读取 Trae 历史 | 只复制交接包 |
+| Claude / Grok / Gemini / ChatGPT 网页版、其他工具 | 未接入 | 只复制交接包，不模拟网页输入，不自动上传 |
 
 Google 在 2026 年 6 月 18 日将 Gemini CLI 的免费和 Google One 用户迁至 [Antigravity CLI](https://antigravity.google/docs/getting-started?tab=cli)，两者在目录里分开列出。VS Code 内的 Copilot 不等同于独立 GitHub Copilot CLI。新增适配器用测试数据验证，尚未在已登录的对应工具里验证模型接手结果。
 
@@ -120,7 +121,8 @@ Google 在 2026 年 6 月 18 日将 Gemini CLI 的免费和 Google One 用户迁
 | `pin add "不要修改公共 API"` / `pin list` / `pin remove 1` | 维护不该丢失的规则 |
 | `status` / `draft` | 看存储路径、版本，或取得当前 JSON |
 | `save --source manual --file draft.json` | 不依赖 Skill，手动更新检查点 |
-| `save --source trae --file draft.json` | 保存从 Trae 提炼的检查点；Trae 目前仅作为来源 |
+| `capture trae --clipboard` | 把短 JSON 变成星图 Trae 卡片，使用当前终端目录，不要求 Git |
+| `save --source trae --file draft.json` | 保存旧版 CLI 的 Git 工作树检查点，不出现在星图 |
 | `draft --new-task` / `save --new-task --file draft.json` | 显式换任务，保留固定约束 |
 | `continue opencode --dry-run` | 核对真实启动参数，不启动模型 |
 

@@ -46,7 +46,16 @@
   }
 
   function nameOf(id) { return catalog[id]?.name || agents[id]?.name; }
-  function canRead(id) { return catalog[id]?.source ?? ['codex', 'opencode'].includes(id); }
+  function canRead(id) { return catalog[id]?.source ?? baseIds.includes(id); }
+
+  function checkpointGuide() {
+    const link = node('a', 'Trae 检查点导入', 'drawer-guide');
+    link.href = 'https://github.com/wxy133/mega-working/blob/main/docs/workflows.md#trae-capture';
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.append(glyph('arrow-right'));
+    return link;
+  }
 
   function glyph(id) {
     const icon = document.createElementNS(svgNS, 'svg');
@@ -154,16 +163,19 @@
     sessionDrawer.dataset.agent = source;
     const items = rows(source);
     const isDemo = graph.mode === 'demo';
+    const captured = !isDemo && source === 'trae';
     const adapter = graph.sessions.get(source);
     $('drawer-icon').replaceChildren(mark(source));
     set('drawer-title', nameOf(source));
-    set('drawer-subtitle', isDemo ? '演示会话' : '本机会话');
+    set('drawer-subtitle', isDemo ? '演示会话' : captured ? '手动导入的检查点' : '本机会话');
+    set('drawer-label', captured ? '检查点' : '会话');
     set('drawer-count', String(items.length).padStart(2, '0'));
     if (!items.length) {
       const empty = node('div', null, 'drawer-empty');
       empty.append(node('p', isDemo ? '暂无演示会话' : !canRead(source) ?
         (launchers[source] ? '仅接收交接，未读取本机会话' : '会话暂未接入 · 可复制交接包') :
-        !adapter || adapter.loading ? '正在查找本机会话…' : adapter.error || '暂无可交接的会话'));
+        !adapter || adapter.loading ? '正在查找记录…' : adapter.error || (captured ? '暂无 Trae 检查点' : '暂无可交接的会话')));
+      if (captured && !adapter?.loading) empty.append(checkpointGuide());
       $('drawer-rows').replaceChildren(empty);
       return;
     }
@@ -427,7 +439,8 @@
       review.skills = prepared.skills;
       set('review-goal', prepared.goal);
       message('review-directory', prepared.directory);
-      set('review-next', prepared.request ? `最近请求：${prepared.request}` : '');
+      const label = review.ref.agent === 'trae' ? '下一步' : '最近请求';
+      set('review-next', prepared.request ? `${label}：${prepared.request}` : '');
       message('review-report', prepared.report ? `来源 Agent 报告（未复验）：${prepared.report}` : '');
       set('review-bytes', `${format(prepared.bytes)} / ${format(byteLimit)} B`);
       set('review-packet', prepared.packet);
@@ -453,7 +466,7 @@
     const list = $('review-skill-list');
     const opened = new Set([...list.querySelectorAll('details[open]')].map(item => item.dataset.key));
     set('review-evidence', skills ? `${skills.best} / ${skills.threshold} 次` : '');
-    set('review-skill-state', review.skillStatus || (items.length ?
+    set('review-skill-state', !isDemo && review.ref.agent === 'trae' ? '手动检查点不包含重复任务证据。' : review.skillStatus || (items.length ?
       isDemo ? '演示草稿，不会写入文件。' : `${items.length} 项重复任务，不计入交接包。` : review.preparing ?
         '正在检查近期重复任务…' : review.error ? '' : '没有任务达到生成草稿的次数。'));
     list.replaceChildren(...items.map(item => {
@@ -548,7 +561,7 @@
       const text = node('div');
       const seen = launcherIssue(id) || (tool.kind === 'web' ? '网页' : tool.kind === 'manual' ? '通用' :
         graph.found?.[id] ? '已检测' : '未检测到');
-      const support = [seen, tool.source ? '支持读取会话' : '', handoffMode(id)].filter(Boolean).join(' · ');
+      const support = [seen, id === 'trae' ? '手动导入检查点' : tool.source ? '支持读取会话' : '', handoffMode(id)].filter(Boolean).join(' · ');
       text.append(node('strong', tool.name), node('small', support));
       if (tool.note) text.append(node('small', tool.note));
       row.append(mark(id), text);

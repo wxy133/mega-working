@@ -126,6 +126,8 @@
 .drawer-item small { margin-top: 2px; color: var(--dim); font-size: 11px; }
 .drawer-row .galaxy-icon-button { align-self: center; justify-self: center; color: var(--session-accent); }
 .drawer-empty { margin: 1px 4px; padding: 8px 0; color: var(--dim); font-size: 13px; }
+.drawer-guide { display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; color: var(--session-accent); }
+.drawer-guide svg { width: 13px; height: 13px; }
 .map-ghost { position: fixed; z-index: 10; left: 0; top: 0; display: flex; align-items: center; gap: 8px; min-height: 36px; max-width: 208px; white-space: nowrap; padding: 7px 10px; border-radius: 6px; color: var(--ink); background: color-mix(in srgb, var(--agent-accent) 7%, #fff); border: 1px solid color-mix(in srgb, var(--agent-accent) 55%, #fff); box-shadow: 0 6px 22px #2536592b; pointer-events: none; font-size: 12px; font-weight: 700; scale: .96; transform-origin: left center; transition: scale .19s cubic-bezier(.2,.8,.25,1.22), border-color .13s, background .13s, box-shadow .13s; }
 .map-ghost svg { color: var(--agent-accent); }
 .map-ghost span { overflow: hidden; text-overflow: ellipsis; }

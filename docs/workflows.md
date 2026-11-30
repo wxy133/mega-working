@@ -5,6 +5,7 @@
 ```mermaid
 flowchart LR
     A[选择本机会话] --> B[拖向目标工具或同一工具]
+    X[从 Trae 项目终端导入短检查点] --> B
     B --> C[识别原目录并生成短交接包]
     C --> D{确认交接预览}
     C -->|同一会话至少三次独立请求| S[生成 Skill 草稿]
@@ -79,22 +80,28 @@ sequenceDiagram
 
 如果切换 Git 分支或其他会话继续改了内容，`prompt` 会重新采样 Git 状态。匹配的 Git 状态不代表工作区内容完全一致。版本变化时启动指令不会悄悄改读新版本，重新审阅后再启动即可。
 
-## Trae → Codex
+<a id="trae-capture"></a>
+
+## Trae 检查点 → Codex 或 OpenCode
 
 在 Trae 的当前对话里提炼任务目标、用户约束、证据与下一步。不必导出聊天历史，也不要把未经复验的旧测试结果当成当前结果。可以直接在 Trae 发这条消息：
 
 ```text
-请为另一个 AI 写一份短任务检查点：只输出 JSON 草稿，包含 goal、progress、
-verified、avoid、unknowns、references 和 next。区分已验证与待验证，不要改文件，
-不要包含日志、凭据或内部地址。references 只写必要的文件或测试名。
+请为另一个 AI 写一份短任务检查点，只输出 JSON。goal 和 next 是两个必填的单行字符串。
+如需补充，可用 progress、verified、avoid、unknowns、references，每项最多五条短字符串。
+区分已验证与待验证。不要带 base、目录、聊天历史、凭据，也不要改文件。
 ```
 
-在同一 Git 项目中用 `draft` 查当前 `base`，补进草稿，再保存，来源选 `trae`：
+最短可用示例：`{"goal":"核对导出文件名","next":"先运行导出测试","avoid":["不改公共 API"]}`。
+
+复制 JSON，在 Trae 中打开要交接项目的终端，运行下面命令。将路径换成 megaworking 的实际克隆位置：
 
 ```powershell
-& 'C:\path\to\mega-working\handoff.cmd' draft
-& 'C:\path\to\mega-working\handoff.cmd' save --source trae --file draft.json
-& 'C:\path\to\mega-working\handoff.cmd' continue codex
+& 'C:\path\to\mega-working\megaworking.cmd' capture trae --clipboard
 ```
 
-`draft.json` 是手动填写的短检查点，不是对话导出。Trae 目前是来源标记，不会自动读取其历史，也不能作为 `continue` 的目标。
+在星图「本机」点击 Trae，把新卡片拖给 Codex 或 OpenCode。已打开列表时可重新检测。预览会显示命令运行时的目录，不要求 Git，也不采信 JSON 中的目录。确认后才会启动接收方。Trae 的接收仍是复制交接包，无法自动启动。
+
+- Windows 可用 `--clipboard`，只在显式运行时读取当前剪贴板。所有平台也可用 `capture trae --file checkpoint.json` 或 UTF-8 标准输入。
+- 本机状态目录保存 `trae-cards.sqlite3`，每个目录只有一份当前检查点，总共保留最近 20 个目录。用 `capture trae --clear` 移除当前目录的卡片。
+- 这不是对 Trae 会话库的读取或迁移，不会把单个检查点当成多次重复任务的证据。旧版 Git 检查点入口 `save --source trae` 和 `continue codex` 仍可用，但与星图导入独立。

@@ -181,7 +181,7 @@ class Handler(BaseHTTPRequestHandler):
             launchers = {key: state == "ready" for key, state in states.items()}
             return self.send_json({"cwd": str(Path.cwd()), "limit": h.PROMPT_LIMIT, "launchers": launchers,
                                    "launcherStates": states, "agents": discover_agents(probes),
-                                   "catalog": agent_tools.catalog(agent_sessions.ADAPTERS)})
+                                   "catalog": agent_tools.catalog(agent_sessions.SOURCES)})
         if self.path == "/api/agents":
             return self.send_json(discover_agents())
         if self.path == "/api/report":
