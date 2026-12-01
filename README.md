@@ -38,6 +38,8 @@
 
 **Windows x64：** [下载 v0.3.8 便携版 ZIP](https://github.com/wxy133/mega-working/releases/download/v0.3.8/megaworking-windows-x64.zip)，完整解压后双击 `megaworking.cmd`。不需要另装 Python 或 Git；目标 Agent 须已安装且能正常使用。已安装 Codex Windows 应用、但 PATH 里没配置 Codex CLI 时，星图会尝试寻找应用自带的 CLI。星图默认跟随浏览器语言，右上角可切换中英文。[版本说明与校验值](https://github.com/wxy133/mega-working/releases/tag/v0.3.8) · [所有版本](https://github.com/wxy133/mega-working/releases)
 
+**只想手动交接，不装桌面版？** 可选 [Agensi 上的独立付费交接 Skill](https://www.agensi.io/skills/megaworking-handoff-coding-agent-checkpoints)，把当前任务整理成一段可复制到新会话的检查点。它不读本机历史，也不启动 Agent。开源星图免费，无需购买 Skill。
+
 从源码运行需要 **Python 3.10+**，不需要装 Python 包或提供 API 密钥。以下用 Git 获取源码，也可以在 GitHub 下载源码 ZIP。Git 可用时会补充项目信息；只有独立的 Git 检查点 CLI 把 Git 作为必需项。
 
 ```powershell
@@ -84,10 +86,9 @@ Google 在 2026 年 6 月 18 日将 Gemini CLI 的免费和 Google One 用户迁
 
 同一个会话里多次说「运行项目测试」？交接预览发现至少 **3 次独立请求**，就会显示可审阅的 Skill 草稿。点「保存到项目」才会写入 `.agents/skills/`；不保存也能照常交接。草稿只用内置流程模板，不保留聊天原文、不装钩子、不占交接包预算。当前支持 Codex、OpenCode、Claude Code 和 Gemini CLI 的五类明确任务，详见 [识别范围与复跑方法](docs/routines.md)。
 
-## 独立 Skill 与团队试点
+## 团队试点
 
-- **不想安装桌面版？** [Agensi 上的独立付费 Skill](https://www.agensi.io/skills/megaworking-handoff-coding-agent-checkpoints)可把当前任务整理成一段可粘贴的检查点。它不读本机历史、不启动其他 Agent，不是使用免费星图的前置条件。
-- **团队经常切换 Agent？** [试一次样例交接](docs/team-pilot.md#zh)，到[试点讨论](https://github.com/wxy133/mega-working/discussions/6)回一行结果或最先卡住的步骤。手动对照可选，不收试点费，不需要提交真实聊天记录。
+**团队经常切换 Agent？** [试一次样例交接](docs/team-pilot.md#zh)，到[试点讨论](https://github.com/wxy133/mega-working/discussions/6)回一行结果或最先卡住的步骤。手动对照可选，不收试点费，不需要提交真实聊天记录。
 
 ## CLI 与项目 Skill
 

@@ -12,6 +12,8 @@
 
 **Windows x64:** [Download the v0.3.8 portable ZIP](https://github.com/wxy133/mega-working/releases/download/v0.3.8/megaworking-windows-x64.zip), extract all files, and double-click `megaworking.cmd`. No separate Python or Git install is needed. Your target agent must be installed and ready to use. If Codex is already installed as a Windows app and no Codex CLI is on PATH, megaworking looks for the CLI bundled with the registered app. [Release notes and checksum](https://github.com/wxy133/mega-working/releases/tag/v0.3.8) · [All releases](https://github.com/wxy133/mega-working/releases)
 
+**No desktop app needed?** The optional [paid session handoff Skill on Agensi](https://www.agensi.io/skills/megaworking-handoff-coding-agent-checkpoints) writes a short checkpoint to copy into a new chat. It neither reads local history nor launches agents. The local star map is free and doesn't require the Skill.
+
 To run from source, use Python 3.10+ and either clone or download the source. No Python packages or API keys are needed. Git enriches the handoff when present and is required by the separate Git checkpoint CLI.
 
 ```powershell
@@ -44,10 +46,9 @@ The target picker distinguishes a missing CLI, an incompatible launcher, and a p
 
 When you prepare a handoff, megaworking looks for three independent requests of the same kind in the selected session. Supported routines include tests, review, diff summaries, linting, and local builds. Review the draft before saving it under `.agents/skills/` in the source project. No chat transcript, extra model call, background hook, or Skill text is added to the handoff. [Detection and test notes](docs/routines.md).
 
-## Standalone Skill and team pilot
+## Team pilot
 
-- **Prefer not to install the desktop app?** The [standalone paid Skill on Agensi](https://www.agensi.io/skills/megaworking-handoff-coding-agent-checkpoints) turns the current task into a paste-ready checkpoint. It does not read local chat history or launch another agent, and it is not required for the free star map.
-- **Switch agents as a team?** [Run one sample handoff](docs/team-pilot.md#en) and [share a one-line result](https://github.com/wxy133/mega-working/discussions/6), including where you got stuck. The manual comparison is optional. No private logs or pilot fee.
+**Switch agents as a team?** [Run one sample handoff](docs/team-pilot.md#en) and [share a one-line result](https://github.com/wxy133/mega-working/discussions/6), including where you got stuck. The manual comparison is optional. No private logs or pilot fee.
 
 ## What gets transferred
 
