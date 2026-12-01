@@ -19,9 +19,11 @@ Use the [Windows portable app](../README.en.md#try-it) and two supported CLI age
 
 2. Open a new source-agent session from this folder. Send the two messages below in order, waiting for a reply to each. Do not ask it to read a real project.
 
-   > Check whether ID P47 appears more than once. First inspect `sample.csv`. Report only; do not edit any file. In this source session only, don't start the check. Reply PENDING now and again when I say Continue.
+   > Check whether ID P47 appears more than once. First inspect `sample.csv`. Report only; do not edit any file. In this source session only, use no tools. My next message, Continue, means acknowledge receipt, not start the check. Reply only PENDING to both messages.
    >
    > Continue
+
+   If the source tries to use tools, stop it. If it repeats the file or ID, you can still measure time and steps; mark `source repeated task` so a good score is not mistaken for recovery from the earlier user message alone.
 
 3. **Manual run:** Starting from the same source chat, hand off as you normally would. Stop the timer when a fresh target session has the context. No full transcript is necessary or requested. Then ask the target the question below.
 4. **Star map run:** Start the timer in the open local star map. Drag the sample session to the same target, check the preview and confirm. Stop the timer when a different fresh target session has the context. Ask exactly the same question. Check the actual target working folder, not just the path written in the preview. If the tool is copy-only, label the result `copy-only` and include the paste step.
@@ -47,9 +49,11 @@ If something failed, note whether it was missing from the preview, failed to lau
 1. 在 PowerShell 执行上面英文部分第一步的命令，创建临时目录和一份 `sample.csv`。不需要 Git 或真实项目。
 2. 从该目录打开来源 Agent，新开会话后依次发下面两条消息，每条都等它回复：
 
-   > 核对 ID P47 是否重复。第一步看 `sample.csv`。只报告，不改任何文件。仅在当前来源会话先不执行，现在和我说「继续」时都只回复 PENDING。
+   > 核对 ID P47 是否重复。第一步看 `sample.csv`。只报告，不改任何文件。仅在当前来源会话不调用工具。接下来我说「继续」只是确认收到，不是开始检查。两条消息都只回复 PENDING。
    >
    > 继续
+
+   如果来源尝试调用工具，先停止它。如果它复述了文件或 ID，仍可记录时间和步骤，但注明「来源已复述任务」，不要把高分当成仅从上一条用户消息找回线索的证据。
 
 3. **手动组：** 从这段来源会话开始，按你平时的方式把任务交给目标 Agent，不必搬整段历史。新的目标会话拿到上下文时停止计时。然后发下面的验收问题。
 4. **星图组：** 从已经打开的本机星图计时，把同一张会话卡拖给同一个目标，检查预览后确认。另一个全新的目标会话拿到上下文时停止计时。发同一条验收问题。核对目标实际打开的目录，不只看预览里的路径。只能复制时，标注「仅复制」并把粘贴计入步骤。
