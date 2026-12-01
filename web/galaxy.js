@@ -72,10 +72,11 @@
     document.querySelector('meta[name="description"]').content = 'Drag a session between coding agents in megaworking.';
     document.querySelector('.brand').setAttribute('aria-label', 'megaworking agent map');
     $('demo-install').href = 'https://github.com/wxy133/mega-working/blob/main/README.en.md#try-it';
+    $('demo-pilot').href = 'https://github.com/wxy133/mega-working/blob/main/docs/team-pilot.md#en';
     $('galaxy-map').setAttribute('aria-label', 'Coding agent map');
     $('galaxy-mode').setAttribute('aria-label', 'Session source');
     for (const [id, text] of Object.entries({
-      'demo-install-label': 'Run locally', 'demo-download-label': 'Download for Windows',
+      'demo-install-label': 'Run locally', 'demo-download-label': 'Download for Windows', 'demo-pilot': 'Team pilot',
       'galaxy-heading': 'Agent Map', 'map-label': 'Handoff orbit',
       'galaxy-local': 'Local', 'galaxy-demo': 'Demo', 'galaxy-catalog-label': 'Tools', 'catalog-title': 'Tool catalog',
       'drawer-privacy': 'Task state only', 'review-title': 'Review handoff', 'review-target-label': 'Target agent',
@@ -802,7 +803,7 @@
       launch ? copy('已请求启动', 'Launch requested') : copy('交接包已复制', 'Packet copied')} · ${nameOf(target)}`);
     if (hostedDemo && review.isDemo) {
       $('map-count-group').hidden = true;
-      $('demo-download').hidden = false;
+      $('demo-next-actions').hidden = false;
     }
     if (review.isDemo || launch) playDelivery(review, target);
   }
