@@ -87,7 +87,7 @@ Google 在 2026 年 6 月 18 日将 Gemini CLI 的免费和 Google One 用户迁
 ## 独立 Skill 与团队试点
 
 - **不想安装桌面版？** [Agensi 上的独立付费 Skill](https://www.agensi.io/skills/megaworking-handoff-coding-agent-checkpoints)可把当前任务整理成一段可粘贴的检查点。它不读本机历史、不启动其他 Agent，不是使用免费星图的前置条件。
-- **团队经常切换 Agent？** [报名参与试点](https://github.com/wxy133/mega-working/discussions/6)，用一个合成任务对照交接前后的手动步骤和任务接续情况。不收费、不需要提供真实聊天记录。
+- **团队经常切换 Agent？** [直接跑一遍试点样例](docs/team-pilot.md#zh)，对照手动交接，再[回一行结果](https://github.com/wxy133/mega-working/discussions/6)。不收试点费，不需要提供真实聊天记录。
 
 ## CLI 与项目 Skill
 
