@@ -5,7 +5,7 @@
 <p align="center"><strong>换工具不掉进度，开新会话不背历史。</strong></p>
 <p align="center">Codex · OpenCode · Trae · Claude Code · Gemini CLI · Grok Build · 更多</p>
 <p align="center">
-  <a href="https://wxy133.github.io/mega-working/?lang=zh"><strong>在线试玩</strong></a> · <a href="https://github.com/wxy133/mega-working/releases">Windows 下载</a> · <a href="#compatibility">工具兼容性</a> ·
+  <a href="https://wxy133.github.io/mega-working/?lang=zh"><strong>在线试玩</strong></a> · <a href="https://github.com/wxy133/mega-working/releases/download/v0.3.5/megaworking-windows-x64.zip">Windows 下载</a> · <a href="#compatibility">工具兼容性</a> ·
   <a href="https://github.com/wxy133/mega-working/issues/1">帮测一个 Agent</a> · <a href="README.en.md">English</a>
 </p>
 <p align="center">
@@ -19,7 +19,7 @@
 
 动图使用演示数据。megaworking 在本机整理交接包，限制为 **6,000 UTF-8 字节**，不发送全量历史，也不另调模型做总结。
 
-**v0.3.4 新增 Gemini CLI 会话来源。** 在 Windows 的合成任务里，Gemini 会话最后只剩一句「Continue」。**680 字节**的交接包让新开的 OpenCode 会话在原目录找回两项任务事实。[查看实验条件与复跑命令](docs/acceptance.md#gemini-cli-handoff)。
+**Gemini CLI 也能作为交接来源。** 在 Windows 的合成任务里，Gemini 会话最后只剩一句「Continue」。**680 字节**的交接包让新开的 OpenCode 会话在原目录找回两项任务事实。[查看实验条件与复跑命令](docs/acceptance.md#gemini-cli-handoff)。
 
 <a id="use-cases"></a>
 
@@ -36,7 +36,7 @@
 
 ## 快速开始
 
-**Windows x64：** 在 [GitHub Releases](https://github.com/wxy133/mega-working/releases) 下载带 `megaworking-windows-x64.zip` 附件的版本，解压后双击 `megaworking.cmd`。不需要安装 Python 或 Git；接收交接的 Agent CLI 仍需自行安装和登录。读取 Gemini 会话需要 **v0.3.4 或更新**，OpenCode V2 一键启动需要 **v0.3.3 或更新**。若所需版本没有 ZIP，可用下方源码方式。
+**Windows x64：** [下载 v0.3.5 便携版 ZIP](https://github.com/wxy133/mega-working/releases/download/v0.3.5/megaworking-windows-x64.zip)，完整解压后双击 `megaworking.cmd`。不需要另装 Python 或 Git；接收交接的 Agent CLI 仍需自行安装和登录。[版本说明与校验值](https://github.com/wxy133/mega-working/releases/tag/v0.3.5) · [所有版本](https://github.com/wxy133/mega-working/releases)
 
 从源码运行需要 **Python 3.10+**，不需要装 Python 包或提供 API 密钥。以下用 Git 获取源码，也可以在 GitHub 下载源码 ZIP。Git 可用时会补充项目信息；只有独立的 Git 检查点 CLI 把 Git 作为必需项。
 

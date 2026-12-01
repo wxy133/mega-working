@@ -2,15 +2,15 @@
 
 **Switch coding agents without starting over.** Drag a session onto another agent, review the short handoff, and open a fresh session in the same local folder. If the chat has grown too long, hand it back to the same agent.
 
-[Try the live demo](https://wxy133.github.io/mega-working/?lang=en) · [Windows download](https://github.com/wxy133/mega-working/releases) · [Help test an agent](https://github.com/wxy133/mega-working/issues/1) · [简体中文](README.md)
+[Try the live demo](https://wxy133.github.io/mega-working/?lang=en) · [Windows download](https://github.com/wxy133/mega-working/releases/download/v0.3.5/megaworking-windows-x64.zip) · [Help test an agent](https://github.com/wxy133/mega-working/issues/1) · [简体中文](README.md)
 
 ![Drag a demo session from Codex to OpenCode and confirm the handoff](assets/galaxy-demo.gif)
 
-**New in v0.3.4: hand off from Gemini CLI.** In a synthetic Windows test, a **680-byte** packet let a fresh OpenCode session recover two task facts behind a bare “Continue”, in the original folder. [See the test setup and reproduce it](docs/acceptance.md#gemini-cli-handoff).
+**Gemini CLI can also be a handoff source.** In a synthetic Windows test, a **680-byte** packet let a fresh OpenCode session recover two task facts behind a bare “Continue”, in the original folder. [See the test setup and reproduce it](docs/acceptance.md#gemini-cli-handoff).
 
 ## Try it
 
-**Windows x64:** Choose a [GitHub release](https://github.com/wxy133/mega-working/releases) with a `megaworking-windows-x64.zip` asset, extract it, and double-click `megaworking.cmd`. No separate Python or Git install is needed; install and sign into your target agent separately. Reading Gemini sessions requires **v0.3.4 or newer**; interactive OpenCode V2 launch requires **v0.3.3 or newer**. Use the source instructions below if the version you need has no ZIP.
+**Windows x64:** [Download the v0.3.5 portable ZIP](https://github.com/wxy133/mega-working/releases/download/v0.3.5/megaworking-windows-x64.zip), extract all files, and double-click `megaworking.cmd`. No separate Python or Git install is needed; install and sign into your target agent separately. [Release notes and checksum](https://github.com/wxy133/mega-working/releases/tag/v0.3.5) · [All releases](https://github.com/wxy133/mega-working/releases)
 
 To run from source, use Python 3.10+ and either clone or download the source. No Python packages or API keys are needed. Git enriches the handoff when present and is required by the separate Git checkpoint CLI.
 
