@@ -348,3 +348,51 @@ class AgentSessionTests(unittest.TestCase):
             self.assertEqual(workbench.mutate('session-launch', {**ref, 'target': 'codex', 'stamp': preview['stamp'],
                                                                  'root': 'ignored'}), {'launched': True})
             launcher.assert_called_once_with({key: value for key, value in preview.items() if key != 'skills'}, 'codex')
+
+    def test_review_notes_are_optional_transient_and_bound_to_launch_stamp(self):
+        self.opencode_store()
+        ref = {'agent': 'opencode', 'id': 'open-1'}
+        base = workbench.mutate('session-preview', ref)
+        self.assertEqual(workbench.mutate('session-preview', {**ref, 'notes': {'decisions': ' '}}), base)
+        notes = {'decisions': '\u4fdd\u7559 API', 'evidence': 'Run tests'}
+        preview = workbench.mutate('session-preview', {**ref, 'notes': {**notes, 'decisions': f" {notes['decisions']} "}})
+        packet_data = json.loads(preview['packet'].splitlines()[1])
+        self.assertEqual(packet_data.pop('user_handoff_notes_unverified'), notes)
+        self.assertEqual(packet_data, json.loads(base['packet'].splitlines()[1]))
+        self.assertEqual(preview['bytes'], h.byte_count(preview['packet']))
+        self.assertNotEqual(preview['stamp'], base['stamp'])
+        self.assertEqual(preview['skills'], base['skills'])
+        self.assertEqual(workbench.mutate('session-preview', ref), base)
+        with patch('workbench.launch_session') as launcher:
+            for altered in ({'notes': {}}, {'notes': {**notes, 'evidence': 'Different'}}, {'stamp': base['stamp']}):
+                with self.subTest(altered=altered), self.assertRaises(h.HandoffError):
+                    workbench.mutate('session-launch', {**ref, 'notes': notes, 'target': 'codex',
+                                                        'stamp': preview['stamp'], **altered})
+            launcher.assert_not_called()
+            workbench.mutate('session-launch', {**ref, 'notes': notes, 'target': 'codex', 'stamp': preview['stamp']})
+            self.assertEqual(launcher.call_args.args[0]['packet'], preview['packet'])
+            self.assertEqual(launcher.call_args.args[0]['directory'], str(self.project))
+
+    def test_review_notes_reject_unknown_fields_credentials_and_invalid_text(self):
+        self.opencode_store()
+        for value in (None, [], {'unknown': 'text'}, {'decisions': 1}, {'evidence': None},
+                      {'decisions': 'line\nline'}, {'decisions': '\ud800'}, {'evidence': '\u5b57' * 201},
+                      {'evidence': 'password=not-a-real-password'}, {'evidence': '-----BEGIN PRIVATE KEY-----'}):
+            with self.subTest(value=value), self.assertRaises(h.HandoffError):
+                workbench.mutate('session-preview', {'agent': 'opencode', 'id': 'open-1', 'notes': value})
+        self.assertEqual(sessions.normalize_handoff_notes({'decisions': '\u5b57' * 200}), {'decisions': '\u5b57' * 200})
+
+    def test_over_budget_notes_fail_without_truncation(self):
+        card = {'title': 'Fixture', 'directory': str(self.project)}
+        args = ('codex', card, 'Continue', 'Unverified source report', None)
+        overhead = sessions.preview_packet(*args, [''])['bytes']
+        pins = ['x' * (h.PROMPT_LIMIT - overhead - 100)]
+        earlier = 'x' * 52
+        notes = {'decisions': 'No API migration'}
+        self.assertEqual(sessions.preview_packet(*args, pins, earlier=earlier)['earlierRequest'], earlier)
+        preview = sessions.preview_packet(*args, pins, earlier=earlier, handoff_notes=notes)
+        self.assertFalse(preview['earlierRequest'])
+        self.assertEqual(json.loads(preview['packet'].splitlines()[1])['user_handoff_notes_unverified'], notes)
+        self.assertLessEqual(preview['bytes'], h.PROMPT_LIMIT)
+        with self.assertRaisesRegex(h.HandoffError, '缩短或清空'):
+            sessions.preview_packet(*args, pins, handoff_notes={'evidence': '\u5b57' * 200})

@@ -71,7 +71,12 @@
       'demo-install-label': 'Run locally', 'galaxy-heading': 'Agent Map', 'map-label': 'Handoff orbit',
       'drawer-privacy': 'Task state only', 'review-title': 'Review handoff', 'review-target-label': 'Target agent',
       'review-packet-label': 'Handoff packet', 'review-packet-summary': 'View packet text', 'review-skill-label': 'Skill draft',
+      'review-context-label': 'Add handoff notes',
+      'review-decisions-label': 'Agreed decisions', 'review-verification-label': 'Evidence to check (unverified)',
+      'review-update-label': 'Update packet',
     })) set(id, text);
+    $('review-decisions').placeholder = 'Example: Keep the existing API; no migration';
+    $('review-verification').placeholder = 'Example: Changes in relay.py; verify with pytest -q';
     for (const [id, label] of [['drawer-close', 'Close sessions'], ['review-close', 'Cancel handoff']]) {
       $(id).title = label;
       $(id).setAttribute('aria-label', label);
@@ -437,6 +442,15 @@
     if (!target) status(copy('未交接', 'Not handed off'));
   }
 
+  function readHandoffNotes() {
+    return { decisions: $('review-decisions').value.trim(), evidence: $('review-verification').value.trim() };
+  }
+
+  function pendingHandoffNotes(review) {
+    const notes = readHandoffNotes();
+    return notes.decisions !== review.notes.decisions || notes.evidence !== review.notes.evidence;
+  }
+
   async function openReview(source, item, chosen, row) {
     const isDemo = graph.mode === 'demo';
     const popup = $('galaxy-review');
@@ -448,7 +462,10 @@
       `# Work handoff\n\nTask: ${item.goal}\nBranch: ${item.branch}\n${next}\n`) : '';
     const hits = isDemo ? new Set(item.hits).size : 0;
     $('review-skill-list').replaceChildren();
-    const review = graph.review = { isDemo, packet, row, confirmed: false,
+    $('review-context').open = false;
+    $('review-decisions').value = '';
+    $('review-verification').value = '';
+    const review = graph.review = { isDemo, packet, demoPacket: packet, row, confirmed: false, notes: readHandoffNotes(),
       busy: false, preparing: !isDemo, error: '', skillStatus: '', ref: { agent: source, id: item.id },
       skills: isDemo ? { best: hits, threshold: 3, items: hits >= 3 ?
         [{ title: copy('运行检查点测试', 'Run checkpoint tests'), count: hits, text: sampleSkill, state: 'demo' }] : [] } : null };
@@ -473,30 +490,44 @@
 
   async function loadReview(review) {
     const popup = $('galaxy-review');
+    const notes = readHandoffNotes();
     review.preparing = true;
     review.error = '';
+    review.actionError = '';
+    review.copiedTarget = '';
+    reviewControls();
     try {
-      const prepared = await api('session-preview', review.ref);
-      if (graph.review !== review || !popup.open) return;
-      review.packet = prepared.packet;
-      review.stamp = prepared.stamp;
-      review.skills = prepared.skills;
-      set('review-goal', prepared.goal);
-      message('review-directory', prepared.directory);
-      const label = review.ref.agent === 'trae' ? '下一步' : '最近请求';
-      set('review-next', prepared.request ? `${label}：${prepared.request}` : '');
-      message('review-earlier', prepared.earlierRequest ? `此前任务线索（未复验）：${prepared.earlierRequest}` :
-        prepared.followUp ? '本次交接包未带上此前的任务请求。' : '');
-      message('review-report', prepared.report ? `来源 Agent 报告（未复验）：${prepared.report}` : '');
-      set('review-bytes', `${format(prepared.bytes)} / ${format(byteLimit)} B`);
-      set('review-packet', prepared.packet);
+      if (review.isDemo) {
+        const lines = [notes.decisions && copy(`已定决策：${notes.decisions}`, `Agreed decisions: ${notes.decisions}`),
+          notes.evidence && copy(`核对线索（未复验）：${notes.evidence}`, `Evidence to check (unverified): ${notes.evidence}`)].filter(Boolean);
+        review.packet = review.demoPacket + (lines.length ? `\n${lines.join('\n')}\n` : '');
+      } else {
+        const prepared = await api('session-preview', { ...review.ref, notes });
+        if (graph.review !== review || !popup.open) return;
+        review.packet = prepared.packet;
+        review.stamp = prepared.stamp;
+        review.skills = prepared.skills;
+        set('review-goal', prepared.goal);
+        message('review-directory', prepared.directory);
+        const label = review.ref.agent === 'trae' ? '下一步' : '最近请求';
+        set('review-next', prepared.request ? `${label}：${prepared.request}` : '');
+        message('review-earlier', prepared.earlierRequest ? `此前任务线索（未复验）：${prepared.earlierRequest}` :
+          prepared.followUp ? '本次交接包未带上此前的任务请求。' : '');
+        message('review-report', prepared.report ? `来源 Agent 报告（未复验）：${prepared.report}` : '');
+      }
+      review.notes = notes;
+      set('review-bytes', `${format(encoder.encode(review.packet).length)} / ${format(byteLimit)} B`);
+      set('review-packet', review.packet);
       $('review-packet-details').hidden = false;
     } catch (error) {
+      if (graph.review !== review || !popup.open) return;
       review.packet = '';
+      review.stamp = '';
       review.skills = null;
       message('review-earlier', '');
       $('review-packet-details').hidden = true;
       set('review-bytes', '');
+      set('review-packet', '');
       review.error = error.message;
     } finally {
       review.preparing = false;
@@ -542,13 +573,13 @@
   }
 
   async function saveSkill(review, item) {
-    if (review !== graph.review || review.busy || review.preparing || review.isDemo) return;
+    if (review !== graph.review || review.busy || review.preparing || review.isDemo || pendingHandoffNotes(review)) return;
     review.busy = true;
     review.skillStatus = '正在保存 Skill…';
     set('review-skill-state', review.skillStatus);
     reviewControls();
     try {
-      const result = await api('session-save-skill', { ...review.ref, stamp: review.stamp, key: item.key });
+      const result = await api('session-save-skill', { ...review.ref, notes: review.notes, stamp: review.stamp, key: item.key });
       review.skillStatus = result.state === 'saved' ? `已保存「${item.title}」。` : `已存在「${item.title}」，未覆盖。`;
       await loadReview(review);
     } catch (error) {
@@ -643,6 +674,11 @@
     if (!web.hidden) web.href = catalog[target].docs;
     const copied = !web.hidden && review.copiedTarget === target;
     const waiting = !review.isDemo && graph.scanning;
+    const pending = pendingHandoffNotes(review);
+    const applied = review.packet && (review.notes.decisions || review.notes.evidence);
+    set('review-context-scope', pending ? copy('未更新', 'Not in packet yet') : applied ?
+      copy('已加入 · 仅本次', 'Added for this handoff') : copy('仅本次', 'This handoff only'));
+    $('review-update').hidden = !($('review-context').open || pending || review.error || review.actionError);
     const docs = $('review-docs');
     const recheck = $('review-refresh');
     docs.hidden = review.isDemo || waiting || state !== 'not-found' || !catalog[target]?.docs;
@@ -652,20 +688,22 @@
     $('review-copy').hidden = !launchable;
     set('review-commit', review.isDemo ? copy('完成演示', 'Finish demo') : paste ? '复制并启动' :
       launchable ? '启动新会话' : copied ? '再次复制' : '复制交接包');
-    set('review-note', review.error || (review.preparing ? '正在整理本机交接包…' : waiting ? '正在检测启动方式…' :
+    set('review-note', review.error || (review.preparing ? '正在整理本机交接包…' : pending ?
+      copy('补充尚未加入。请更新交接包。', 'Update the packet to include your notes.') : waiting ? '正在检测启动方式…' :
       review.actionError || (review.isDemo ? copy('不启动 Agent，不写入文件。', 'No agent will start and no files will change.') : paste ? '在原目录启动，请在新会话里粘贴。' :
         launchable ? '在原目录启动；原会话不变。' : copied ? '已复制。打开网页后粘贴到新会话。' :
           !web.hidden ? '只复制，不会自动上传或访问本机目录。' : graph.fault ? '检测失败，仍可复制交接包。' :
             state === 'not-found' ? '未找到 CLI。可以安装后重新检测，或先复制交接包。' :
               launcherIssue(target) ? `${launcherIssue(target)}，请复制交接包后手动打开目标工具。` : '需在目标工具中新建会话。')));
-    for (const id of ['review-copy', 'review-commit']) $(id).disabled = review.busy || review.preparing || waiting || !review.packet;
+    for (const id of ['review-copy', 'review-commit']) $(id).disabled = review.busy || review.preparing || waiting || pending || !review.packet;
+    for (const id of ['review-decisions', 'review-verification', 'review-update']) $(id).disabled = review.busy || review.preparing;
     for (const id of ['review-close', 'review-target']) $(id).disabled = review.busy;
-    for (const save of $('review-skill-list').querySelectorAll('button')) save.disabled = review.busy || review.preparing;
+    for (const save of $('review-skill-list').querySelectorAll('button')) save.disabled = review.busy || review.preparing || pending;
   }
 
   async function commitReview(copyOnly = false) {
     const review = graph.review;
-    if (!review || review.busy || review.preparing || !review.packet || (!review.isDemo && graph.scanning)) return;
+    if (!review || review.busy || review.preparing || !review.packet || pendingHandoffNotes(review) || (!review.isDemo && graph.scanning)) return;
     const target = $('review-target').value;
     const launch = !copyOnly && reviewCanLaunch(review, target);
     const paste = launch && catalog[target]?.paste;
@@ -676,7 +714,7 @@
       if (!review.isDemo && (!launch || paste) && !await copyText(review.packet, $('review-packet'))) {
         throw new Error('剪贴板不可用，已选中交接包。');
       }
-      if (launch) await api('session-launch', { ...review.ref, stamp: review.stamp, target });
+      if (launch) await api('session-launch', { ...review.ref, notes: review.notes, stamp: review.stamp, target });
     } catch (error) {
       review.busy = false;
       review.actionError = error.message;
@@ -773,6 +811,13 @@
     if (canRead(graph.drawer)) loadSessions(graph.drawer, true);
   });
   $('review-close').addEventListener('click', () => $('galaxy-review').close());
+  $('review-update').addEventListener('click', () => loadReview(graph.review));
+  $('review-context').addEventListener('toggle', reviewControls);
+  for (const id of ['review-decisions', 'review-verification']) $(id).addEventListener('input', () => {
+    if (!graph.review) return;
+    graph.review.error = '';
+    reviewControls();
+  });
   $('review-commit').addEventListener('click', () => commitReview());
   $('review-copy').addEventListener('click', () => commitReview(true));
   $('review-refresh').addEventListener('click', () => {
@@ -787,6 +832,9 @@
   $('galaxy-review').addEventListener('close', () => {
     if (!graph.review?.confirmed) status(copy('未交接', 'Not handed off'));
     graph.review = null;
+    $('review-decisions').value = '';
+    $('review-verification').value = '';
+    set('review-packet', '');
   });
   window.addEventListener('pointermove', moveDrag, { passive: false });
   window.addEventListener('pointerup', endDrag);

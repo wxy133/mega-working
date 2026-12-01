@@ -27,12 +27,14 @@ TAIL_LIMIT = 1024 * 1024
 ROUTINE_WINDOW = 30
 FOLLOW_UP_LOOKBACK = 5
 EARLIER_REQUEST_LIMIT = 650
+HANDOFF_NOTE_LIMIT = 600
 CLAUDE_HEAD = 64 * 1024
 CLAUDE_ID = re.compile(r'[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}')
 SECRET = re.compile(
     r'(?i)(?:\b(?:sk-(?:proj-)?|gh[pousr]_|github_pat_|xox[baprs]-|AKIA|AIza|xai-)[\w-]{12,}'
     r'|\bBearer\s+[^\s,;]+|\b[\w-]*(?:api[_-]?key|token|password|secret)\s*[:=]\s*["\']?[^\s,;"\']+)'
 )
+NOTE_CONTROL = re.compile(r'[\x00-\x1f\x7f-\x9f\ud800-\udfff]')
 EMBED = re.compile(r'(?is)<(environment_context|app-context|permissions instructions|user_action)>.*?</\1>')
 FOLLOW_UP = re.compile(r'(?:please )?(?:continue|carry on|keep going|go ahead|proceed)|(?:请)?(?:继续(?:吧|做)?|接着做)', re.I)
 ACK = re.compile(r'(?:ok(?:ay)?|yes|thanks|好(?:的)?|可以|收到|谢谢)', re.I)
@@ -569,11 +571,30 @@ def git_details(directory):
     return root, {key: current[key] for key in ('branch', 'head', 'changes', 'sample')}, pins
 
 
-def prepare(agent, session_id, with_skills=False):
+def normalize_handoff_notes(value):
+    labels = {'decisions': '已定决策', 'evidence': '核对线索'}
+    if not isinstance(value, dict) or value.keys() - labels.keys():
+        raise h.HandoffError('交接补充格式不正确。')
+    notes = {}
+    for key, label in labels.items():
+        text = value.get(key, '')
+        if not isinstance(text, str) or NOTE_CONTROL.search(text):
+            raise h.HandoffError(f'「{label}」需为一行纯文本。')
+        text = text.strip()
+        if h.byte_count(text) > HANDOFF_NOTE_LIMIT:
+            raise h.HandoffError(f'「{label}」超过 {HANDOFF_NOTE_LIMIT} 字节，请缩短后再试。')
+        if SECRET.search(text) or re.search(r'-----BEGIN [^-]*PRIVATE KEY-----', text, re.I):
+            raise h.HandoffError(f'「{label}」疑似含凭据，请移除后再试。')
+        if text:
+            notes[key] = text
+    return notes
+
+
+def prepare(agent, session_id, with_skills=False, *, handoff_notes=None):
     if agent not in SOURCES or not isinstance(session_id, str) or not 1 <= len(session_id) <= 128:
         raise h.HandoffError('请选择可交接的本机会话。')
     if agent == 'trae':
-        return prepare_capture(session_id, with_skills)
+        return prepare_capture(session_id, with_skills, handoff_notes=handoff_notes)
     if agent == 'claude':
         card, excerpt, repeat = claude_context(session_id, with_skills)
     elif agent == 'gemini':
@@ -586,7 +607,7 @@ def prepare(agent, session_id, with_skills=False):
         raise h.HandoffError('未找到可用的近期任务线索。')
     root, git, pins = git_details(Path(card['directory']))
     preview = preview_packet(agent, card, excerpt.request, excerpt.report, git, pins,
-                             earlier=excerpt.earlier, follow_up=excerpt.follow_up)
+                             earlier=excerpt.earlier, follow_up=excerpt.follow_up, handoff_notes=handoff_notes)
     if with_skills:
         preview['skills'] = {**routines.drafts(root, repeat), 'directory': str(root)}
     return preview
@@ -623,13 +644,13 @@ def capture_trae(directory, update):
         raise h.HandoffError('Cannot save the local Trae checkpoint. Try again shortly.') from None
 
 
-def prepare_capture(session_id, with_skills):
+def prepare_capture(session_id, with_skills, *, handoff_notes=None):
     selected = captures.selected(session_id) if re.fullmatch(r'[0-9a-f]{64}', session_id) else None
     if selected is None or not (card := captured_card(selected[0])):
         raise h.HandoffError('Trae 检查点或原工作目录已不可用。')
     task = normalize_capture(selected[1])
     _, git, pins = git_details(Path(card['directory']))
-    preview = preview_packet('trae', card, task['next'], '', git, pins, task)
+    preview = preview_packet('trae', card, task['next'], '', git, pins, task, handoff_notes=handoff_notes)
     if with_skills:
         preview['skills'] = {'threshold': routines.THRESHOLD, 'best': 0, 'items': []}
     return preview
@@ -665,7 +686,7 @@ def sqlite_context(agent, session_id, with_skills=False):
     return card, excerpt, repeat
 
 
-def preview_packet(agent, card, request, report, git, pins, task=None, *, earlier='', follow_up=False):
+def preview_packet(agent, card, request, report, git, pins, task=None, *, earlier='', follow_up=False, handoff_notes=None):
     notes = {'source': agent, 'directory': card['directory'], 'session_title': card['title']}
     if task is None:
         notes.update(recent_user_request=request, source_agent_report_unverified=report)
@@ -674,6 +695,8 @@ def preview_packet(agent, card, request, report, git, pins, task=None, *, earlie
     else:
         notes['user_selected_checkpoint_unverified'] = task
     notes.update(git_now=git, workspace_constraints=pins)
+    if handoff_notes:
+        notes['user_handoff_notes_unverified'] = handoff_notes
     provenance = ('These are bounded excerpts from a previous session' if task is None else
                   'This is a user-selected task checkpoint')
     instruction = (f'Continue in the indicated local directory. {provenance}, '
@@ -686,6 +709,8 @@ def preview_packet(agent, card, request, report, git, pins, task=None, *, earlie
         earlier = ''
         packet = instruction + h.compact(notes) + '\n'
     if h.byte_count(packet) > h.PROMPT_LIMIT:
+        if handoff_notes:
+            raise h.HandoffError('交接包超过大小限制，请缩短或清空交接补充。')
         raise h.HandoffError('交接包超过大小限制。')
     return {'directory': card['directory'], 'goal': card['title'], 'request': request, 'report': report,
             'earlierRequest': earlier, 'followUp': follow_up,

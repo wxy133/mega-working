@@ -49,11 +49,15 @@ class CaptureTests(unittest.TestCase):
         self.assertEqual(data['user_selected_checkpoint_unverified']['avoid'], task['avoid'])
         self.assertIsNone(data['git_now'])
         self.assertFalse(preview['skills']['items'])
+        notes = {'evidence': 'Verify export tests in this folder'}
+        with_notes = workbench.mutate('session-preview', {**ref, 'notes': notes})
+        self.assertEqual(json.loads(with_notes['packet'].splitlines()[1])['user_handoff_notes_unverified'], notes)
+        self.assertEqual(workbench.mutate('session-preview', ref), preview)
         with patch('workbench.launch_session') as launcher:
-            self.assertEqual(workbench.mutate('session-launch', {**ref, 'target': 'codex', 'stamp': preview['stamp'],
-                                                                 'root': str(self.base)}), {'launched': True})
+            self.assertEqual(workbench.mutate('session-launch', {**ref, 'target': 'codex', 'stamp': with_notes['stamp'],
+                                                                 'root': str(self.base), 'notes': notes}), {'launched': True})
             self.assertEqual(launcher.call_args.args[0]['directory'], str(self.folder))
-            self.assertEqual(launcher.call_args.args[0]['packet'], preview['packet'])
+            self.assertEqual(launcher.call_args.args[0]['packet'], with_notes['packet'])
         self.assertEqual(self.cli('--clear').returncode, 0)
         self.assertFalse(sessions.list_sessions('trae')['sessions'])
         with self.assertRaises(h.HandoffError):

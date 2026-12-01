@@ -50,6 +50,8 @@ Only a bounded task packet, up to 6,000 UTF-8 bytes. The source chat is not move
 
 If the last request is only "continue" or "keep going", the preview can include one recent earlier request as unverified task evidence. The service stays within the selected session, stops at known compaction boundaries, and drops the optional excerpt if it would exceed the packet budget.
 
+If older decisions or evidence aren't in the excerpt, open **Add handoff notes** after dropping a session. Add an agreed decision ("Keep the existing API") or evidence to check ("Changes are in `relay.py`; verify with `pytest -q`") and choose **Update packet**. These notes are for this handoff only, are not treated as verified results, and do not contribute to Skill detection. They share the 6,000-byte limit and are never silently truncated. Leave them blank for the original flow.
+
 [Codex ↔ OpenCode](docs/acceptance.md#codex-opencode-round-trip) and [Claude Code ↔ OpenCode](docs/acceptance.md#claude-opencode-round-trip) were tested in both directions with real CLIs, local models, and synthetic tasks.
 
 Did a decision, constraint, or verification detail get lost? [Report a synthetic example](https://github.com/wxy133/mega-working/issues/new?template=handoff-quality.yml) and say whether it was missing in the preview or ignored by the next agent. See the [contribution guide](CONTRIBUTING.md) for adapter changes and test cases. The original code and documentation use the [MIT license](LICENSE).

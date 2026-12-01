@@ -106,11 +106,13 @@ def mutate(action, data):
     if action == "sessions":
         return agent_sessions.list_sessions(data.get("agent"))
     if action in {"session-preview", "session-launch", "session-save-skill"}:
-        preview = agent_sessions.prepare(data.get("agent"), data.get("id"), with_skills=action != "session-launch")
+        notes = agent_sessions.normalize_handoff_notes(data.get("notes", {}))
+        preview = agent_sessions.prepare(data.get("agent"), data.get("id"), with_skills=action != "session-launch",
+                                         handoff_notes=notes)
         if action == "session-preview":
             return preview
         if preview["stamp"] != data.get("stamp"):
-            raise h.HandoffError("会话或工作区状态已更新，请关闭预览后重新拖放。")
+            raise h.HandoffError("会话、交接补充或工作区状态已更新，请更新交接包后重试。")
         if action == "session-save-skill":
             key = data.get("key")
             skill = next((item for item in preview["skills"]["items"] if item["key"] == key), None)

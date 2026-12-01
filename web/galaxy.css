@@ -135,8 +135,9 @@
 .map-ghost[data-return='true'] { transition: transform .25s cubic-bezier(.3,.8,.3,1), opacity .24s, scale .23s; opacity: 0; scale: .9; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 #galaxy-review { width: min(100% - 28px, 510px); padding: 20px 23px; box-shadow: 0 16px 55px #26335436; }
-#galaxy-review[open] { animation: review-enter .17s cubic-bezier(.25,.72,.2,1) both; }
+#galaxy-review[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; overflow: hidden; animation: review-enter .17s cubic-bezier(.25,.72,.2,1) both; }
 @keyframes review-enter { from { opacity: 0; transform: translateY(6px) scale(.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
+.review-body { overflow: auto; margin-inline: -8px; padding-inline: 8px; }
 .review-head, .review-route, .review-actions, .review-block header, .review-block h3 { display: flex; align-items: center; gap: 9px; }
 .review-head, .review-actions, .review-block header { justify-content: space-between; }
 .review-head h2 { font-size: 22px; }
@@ -156,6 +157,11 @@
 .review-block p { color: #434b62; margin-top: 6px; font-size: 13px; overflow-wrap: anywhere; }
 .review-block details { font-size: 12px; }
 .review-block pre { height: auto; min-height: 0; max-height: 156px; margin: 6px 0 0; border-radius: 4px; }
+.review-context summary { font-size: 13px; font-weight: 700; }
+.review-context summary > span + span { color: var(--muted); font: 11px var(--mono); margin-inline-start: 8px; }
+.review-context label { display: grid; grid-template-columns: minmax(90px, 31%) minmax(0, 1fr); align-items: center; gap: 8px; margin-top: 8px; font-size: 12px; }
+.review-context input { width: 100%; min-height: 34px; padding: 5px 9px; border: 1px solid var(--line); border-radius: 5px; background: #f8faff; color: var(--ink); font: inherit; }
+.review-context input:focus { border-color: var(--accent); }
 .review-skill { margin-top: 8px; }
 .review-skill pre { max-height: 184px; }
 .review-skill-path { font: 11px/1.5 var(--mono); }
