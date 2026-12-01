@@ -8,6 +8,8 @@
 
 Use the [Windows portable app](../README.en.md#try-it) and two supported CLI agents you already have, such as Codex and OpenCode. Both must be ready to run. A provider may charge for model use; the app and pilot do not charge. The [online demo](https://wxy133.github.io/mega-working/?lang=en) can preview the gesture but cannot run this trial.
 
+**Already on OpenCode V2?** With megaworking v0.3.6 or later, leave OpenCode's default local service running and select OpenCode in the map. You do not need to open a second service or enter a password. [Reproduce the maintainer's Windows check](acceptance.md#opencode-v2-managed); it is separate from this team pilot.
+
 1. In PowerShell, make an isolated sample folder:
 
    ```powershell
@@ -45,6 +47,8 @@ If something failed, note whether it was missing from the preview, failed to lau
 ## 同一任务，两种交接
 
 准备 [Windows 便携版](../README.md#quick-start)和已经可用的两个 CLI Agent，例如 Codex 和 OpenCode。试点和应用免费，Agent 的模型费用由服务商决定。[在线星图](https://wxy133.github.io/mega-working/?lang=zh)只能体验拖放，不能完成本机试点。
+
+**已用 OpenCode V2？** 使用 megaworking v0.3.6 或更新版本，保持 OpenCode 默认本机服务运行，直接点星图里的 OpenCode，不用另开服务或输入密码。[维护者的 Windows 复跑方法](acceptance.md#opencode-v2-managed)是独立的合成验收，不计作团队实测。
 
 1. 在 PowerShell 执行上面英文部分第一步的命令，创建临时目录和一份 `sample.csv`。不需要 Git 或真实项目。
 2. 从该目录打开来源 Agent，新开会话后依次发下面两条消息，每条都等它回复：

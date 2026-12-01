@@ -5,7 +5,7 @@
 <p align="center"><strong>换工具不掉进度，开新会话不背历史。</strong></p>
 <p align="center">Codex · OpenCode · Trae · Claude Code · Gemini CLI · Grok Build · 更多</p>
 <p align="center">
-  <a href="https://wxy133.github.io/mega-working/?lang=zh"><strong>在线试玩</strong></a> · <a href="https://github.com/wxy133/mega-working/releases/download/v0.3.5/megaworking-windows-x64.zip">Windows 下载</a> · <a href="#compatibility">工具兼容性</a> ·
+  <a href="https://wxy133.github.io/mega-working/?lang=zh"><strong>在线试玩</strong></a> · <a href="https://github.com/wxy133/mega-working/releases/download/v0.3.6/megaworking-windows-x64.zip">Windows 下载</a> · <a href="#compatibility">工具兼容性</a> ·
   <a href="https://github.com/wxy133/mega-working/issues/1">帮测一个 Agent</a> · <a href="README.en.md">English</a>
 </p>
 <p align="center">
@@ -36,7 +36,7 @@
 
 ## 快速开始
 
-**Windows x64：** [下载 v0.3.5 便携版 ZIP](https://github.com/wxy133/mega-working/releases/download/v0.3.5/megaworking-windows-x64.zip)，完整解压后双击 `megaworking.cmd`。不需要另装 Python 或 Git；接收交接的 Agent CLI 仍需自行安装和登录。[版本说明与校验值](https://github.com/wxy133/mega-working/releases/tag/v0.3.5) · [所有版本](https://github.com/wxy133/mega-working/releases)
+**Windows x64：** [下载 v0.3.6 便携版 ZIP](https://github.com/wxy133/mega-working/releases/download/v0.3.6/megaworking-windows-x64.zip)，完整解压后双击 `megaworking.cmd`。不需要另装 Python 或 Git；接收交接的 Agent CLI 仍需自行安装和登录。[版本说明与校验值](https://github.com/wxy133/mega-working/releases/tag/v0.3.6) · [所有版本](https://github.com/wxy133/mega-working/releases)
 
 从源码运行需要 **Python 3.10+**，不需要装 Python 包或提供 API 密钥。以下用 Git 获取源码，也可以在 GitHub 下载源码 ZIP。Git 可用时会补充项目信息；只有独立的 Git 检查点 CLI 把 Git 作为必需项。
 

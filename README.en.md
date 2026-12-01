@@ -2,7 +2,7 @@
 
 **Switch coding agents without starting over.** Drag a session onto another agent, review the short handoff, and open a fresh session in the same local folder. If the chat has grown too long, hand it back to the same agent.
 
-[Try the live demo](https://wxy133.github.io/mega-working/?lang=en) · [Windows download](https://github.com/wxy133/mega-working/releases/download/v0.3.5/megaworking-windows-x64.zip) · [Help test an agent](https://github.com/wxy133/mega-working/issues/1) · [简体中文](README.md)
+[Try the live demo](https://wxy133.github.io/mega-working/?lang=en) · [Windows download](https://github.com/wxy133/mega-working/releases/download/v0.3.6/megaworking-windows-x64.zip) · [Help test an agent](https://github.com/wxy133/mega-working/issues/1) · [简体中文](README.md)
 
 ![Drag a demo session from Codex to OpenCode and confirm the handoff](assets/galaxy-demo.gif)
 
@@ -10,7 +10,7 @@
 
 ## Try it
 
-**Windows x64:** [Download the v0.3.5 portable ZIP](https://github.com/wxy133/mega-working/releases/download/v0.3.5/megaworking-windows-x64.zip), extract all files, and double-click `megaworking.cmd`. No separate Python or Git install is needed; install and sign into your target agent separately. [Release notes and checksum](https://github.com/wxy133/mega-working/releases/tag/v0.3.5) · [All releases](https://github.com/wxy133/mega-working/releases)
+**Windows x64:** [Download the v0.3.6 portable ZIP](https://github.com/wxy133/mega-working/releases/download/v0.3.6/megaworking-windows-x64.zip), extract all files, and double-click `megaworking.cmd`. No separate Python or Git install is needed; install and sign into your target agent separately. [Release notes and checksum](https://github.com/wxy133/mega-working/releases/tag/v0.3.6) · [All releases](https://github.com/wxy133/mega-working/releases)
 
 To run from source, use Python 3.10+ and either clone or download the source. No Python packages or API keys are needed. Git enriches the handoff when present and is required by the separate Git checkpoint CLI.
 
