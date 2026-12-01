@@ -3,7 +3,9 @@
 from dataclasses import dataclass
 import os
 from pathlib import Path
+import re
 import shutil
+import subprocess
 
 import handoff as h
 
@@ -100,6 +102,26 @@ def _codex_package_roots():
             yield Path(path.value)
 
 
+def _codex_bundled_exes():
+    return {root / 'app' / 'resources' / 'codex.exe' for root in _codex_package_roots()
+            if root.is_absolute() and not root.as_posix().startswith('//')}
+
+
+def _codex_standalone_flags(command):
+    if len(command) != 1 or Path(command[0]) not in _codex_bundled_exes():
+        return []
+    # Some desktop bundles have a CLI but not the package it needs to start its daemon.
+    try:
+        result = subprocess.run([*command, '--help'], capture_output=True, timeout=3,
+                                cwd=Path(command[0]).parent,
+                                creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+    except (OSError, subprocess.TimeoutExpired):
+        return []
+    if result.returncode == 0 and re.search(rb'(?m)^[ \t]+--no-daemon(?:\s|$)', result.stdout):
+        return ['--no-daemon']
+    return []
+
+
 def probe(target):
     """Return (detected, safe argv prefix), without running the CLI."""
     tool = TOOLS.get(target)
@@ -129,8 +151,7 @@ def probe(target):
             if node:
                 return True, [str(node), str(path)]
     if target == 'codex':
-        candidates = {root / 'app' / 'resources' / 'codex.exe' for root in _codex_package_roots()
-                      if root.is_absolute() and not root.as_posix().startswith('//')}
+        candidates = _codex_bundled_exes()
         usable = [exe for exe in candidates if exe.is_file()]
         if len(usable) == 1:
             return True, [str(usable[0])]
@@ -166,6 +187,8 @@ def launch_args(target, packet):
                                             'Unsupported launcher. Open the target manually and paste the packet.')}
         raise h.HandoffError(*reasons[state])
     tool = TOOLS[target]
+    if target == 'codex':
+        return [*command, *_codex_standalone_flags(command), packet]
     return command if tool.paste else [*command, *tool.flags, packet]
 
 

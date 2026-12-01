@@ -99,6 +99,31 @@ class AgentToolTests(unittest.TestCase):
             with patch('agent_tools._codex_package_roots', return_value=packages):
                 self.assertEqual(agent_tools.probe('codex'), (True, None))
 
+    def test_codex_only_checks_daemon_flag_for_the_registered_executable_at_launch(self):
+        with tempfile.TemporaryDirectory() as temp:
+            package = Path(temp) / 'store package'
+            bundled = package / 'app/resources/codex.exe'
+            bundled.parent.mkdir(parents=True)
+            bundled.touch()
+            packet = 'line one\nline two'
+            with patch('agent_tools._windows', return_value=True), patch(
+                    'agent_tools._candidate_dirs', return_value=[]), patch(
+                    'agent_tools._codex_package_roots', return_value=[package]), patch(
+                    'agent_tools.subprocess.run') as run:
+                self.assertEqual(agent_tools.probe('codex'), (True, [str(bundled)]))
+                run.assert_not_called()
+                run.return_value = subprocess.CompletedProcess([], 0, b'      --no-daemon\r\n', b'')
+                self.assertEqual(agent_tools.launch_args('codex', packet), [str(bundled), '--no-daemon', packet])
+                self.assertEqual(run.call_args.args[0], [str(bundled), '--help'])
+                run.return_value = subprocess.CompletedProcess([], 0, b'      --no-alt-screen\n', b'')
+                self.assertEqual(agent_tools.launch_args('codex', packet), [str(bundled), packet])
+                run.side_effect = subprocess.TimeoutExpired('codex.exe', 3)
+                self.assertEqual(agent_tools.launch_args('codex', packet), [str(bundled), packet])
+                run.reset_mock()
+                with patch('agent_tools.probe', return_value=(True, ['codex.exe'])):
+                    self.assertEqual(agent_tools.launch_args('codex', packet), ['codex.exe', packet])
+                run.assert_not_called()
+
     def test_catalog_distinguishes_local_sources_launchers_and_web(self):
         catalog = agent_tools.catalog(workbench.agent_sessions.ADAPTERS)
         self.assertTrue(catalog['claude']['source'] and catalog['claude']['native'])

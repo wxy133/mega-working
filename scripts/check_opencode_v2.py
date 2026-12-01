@@ -2,6 +2,8 @@
 
 import argparse
 from base64 import b64encode
+from collections import deque
+from contextlib import closing, contextmanager, nullcontext
 import json
 import os
 from pathlib import Path
@@ -22,6 +24,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from benchmarks.run import CONFIG, MODEL
 from check_opencode_handoff import check
+import agent_sessions
+import agent_tools
 import handoff as h
 import opencode_v2
 import workbench
@@ -62,21 +66,21 @@ def wait_for_server(server, url, password, pid):
     raise RuntimeError('The isolated OpenCode server did not start.')
 
 
-def interactive_handoff(source, project, preview):
+@contextmanager
+def launched_console(source, preview, target):
     from winpty import PtyProcess
 
-    client = opencode_v2.active_client()
-    check(client is not None, 'No verified OpenCode V2 service is available.')
     consoles = []
+    output = deque(maxlen=64)
 
     def drain(pty):
         try:
             while pty.isalive():
-                pty.read(8192)
+                output.append(pty.read(8192))
         except (EOFError, OSError):
             pass
 
-    def console(args, cwd, env, creationflags, shell):
+    def console(args, cwd, creationflags, shell, env=None):
         check(creationflags == subprocess.CREATE_NEW_CONSOLE and not shell, 'Launch must require a direct console.')
         pty = PtyProcess.spawn(args, cwd=str(cwd), env=env, dimensions=(32, 120))
         reader = Thread(target=drain, args=(pty,), daemon=True)
@@ -92,14 +96,25 @@ def interactive_handoff(source, project, preview):
 
     runner = SimpleNamespace(Popen=console, CREATE_NEW_CONSOLE=subprocess.CREATE_NEW_CONSOLE,
                              TimeoutExpired=subprocess.TimeoutExpired)
-    current = {card['id'] for card in client.sessions(20)}
     try:
         with patch.object(workbench, 'subprocess', runner):
-            response = workbench.mutate('session-launch', {'agent': 'opencode', 'id': source, 'target': 'opencode',
+            response = workbench.mutate('session-launch', {'agent': 'opencode', 'id': source, 'target': target,
                                                            'stamp': preview['stamp']})
         check(response['launched'] and len(consoles) == 1, 'No interactive console started.')
+        yield consoles[0][0], output
+    finally:
+        for pty, reader in consoles:
+            pty.close(force=True)
+            reader.join(2)
+
+
+def interactive_handoff(source, project, preview):
+    client = opencode_v2.active_client()
+    check(client is not None, 'No verified OpenCode V2 service is available.')
+    current = {card['id'] for card in client.sessions(20)}
+    with launched_console(source, preview, 'opencode') as (console, _):
         for _ in range(160):
-            check(consoles[0][0].isalive(), 'OpenCode interactive console exited unexpectedly.')
+            check(console.isalive(), 'OpenCode interactive console exited unexpectedly.')
             for card in client.sessions(20):
                 if card['id'] in current:
                     continue
@@ -115,14 +130,67 @@ def interactive_handoff(source, project, preview):
                 return card['id'], result, answer['tokens']
             time.sleep(.5)
         raise RuntimeError('No new interactive session completed on the configured server.')
-    finally:
-        for pty, reader in consoles:
-            pty.close(force=True)
-            reader.join(2)
 
 
-def run(exe, interactive=False, managed=False):
-    with TemporaryDirectory(prefix='mw opencode v2 ') as name:
+def configure_codex(home, project):
+    home.mkdir()
+    (home / 'config.toml').write_text(f'''
+model = {json.dumps(MODEL)}
+model_provider = "local-fixture"
+approval_policy = "never"
+sandbox_mode = "read-only"
+web_search = "disabled"
+[model_providers.local-fixture]
+name = "Isolated local fixture"
+base_url = "http://127.0.0.1:11434/v1"
+wire_api = "responses"
+[projects.{json.dumps(str(project))}]
+trust_level = "trusted"
+[features]
+apps = false
+plugins = false
+hooks = false
+shell_tool = false
+remote_plugin = false
+''', encoding='utf-8')
+
+
+def codex_handoff(source, project, preview):
+    detected, command = agent_tools.probe('codex')
+    check(agent_tools.launcher_state('codex', detected, command) == 'ready', 'Codex launcher is not ready.')
+    version = subprocess.check_output([*command, '--version'], cwd=project, encoding='utf-8', timeout=10).strip()
+    check(not workbench.mutate('sessions', {'agent': 'codex'})['sessions'], 'Codex store is not isolated.')
+
+    def normalize(text):
+        return text.replace('\r\n', '\n').rstrip('\n')
+
+    def diagnostics(output):
+        text = re.sub(r'\033(?:\[[0-?]*[ -/]*[@-~]|\][^\a]*\a)', '', ''.join(tuple(output)))
+        lines = [line.strip() for line in text.splitlines() if re.search(r'[A-Za-z]{3,}', line)]
+        return ' | '.join(lines)[-3000:]
+
+    with launched_console(source, preview, 'codex') as (console, output):
+        for _ in range(80):
+            if not console.isalive():
+                raise RuntimeError('Codex exited before verifying the handoff: ' + diagnostics(output))
+            cards = workbench.mutate('sessions', {'agent': 'codex'})['sessions']
+            for card in cards:
+                with closing(agent_sessions.connection(agent_sessions.database('codex'))) as db:
+                    row = agent_sessions.session_rows(db, 'codex', card['id'])[0]
+                items = [entry['payload'] for entry in agent_sessions.recent_lines(Path(row['rollout_path']))
+                         if entry.get('type') == 'response_item']
+                requests = [part.get('text', '') for item in items if item.get('role') == 'user'
+                            for part in item.get('content', ()) if part.get('type') == 'input_text']
+                if normalize(preview['packet']) in map(normalize, requests):
+                    check(len(cards) == 1 and Path(card['directory']).samefile(project), 'Unexpected Codex session or folder.')
+                    return card['id'], version
+            time.sleep(.5)
+        raise RuntimeError('Codex did not complete the interactive fixture: ' + diagnostics(output))
+
+
+def run(exe, interactive=False, managed=False, codex=False):
+    codex_root = TemporaryDirectory(prefix='.megaworking-codex-check-', dir=Path.home()) if codex else nullcontext()
+    with codex_root as codex_dir, TemporaryDirectory(prefix='mw opencode v2 ') as name:
         root = Path(name).resolve()
         db = root / 'v2.db'
         project = root / 'project with spaces'
@@ -136,6 +204,13 @@ def run(exe, interactive=False, managed=False):
         }}), encoding='utf-8')
         env = {key: value for key, value in os.environ.items()
                if not key.upper().startswith(('OPENCODE_', 'MEGAWORKING_OPENCODE_', 'XDG_'))}
+        codex_env = {}
+        if codex:
+            env = {key: value for key, value in env.items()
+                   if not key.upper().startswith(('CODEX_', 'OPENAI_', 'CHATGPT_', 'OLLAMA_'))}
+            home = Path(codex_dir) / 'codex'
+            configure_codex(home, project)
+            codex_env = {'CODEX_HOME': str(home), 'TERM': 'xterm-256color'}
         env.update({f'XDG_{kind}_HOME': str(root / kind.lower()) for kind in ('DATA', 'CONFIG', 'CACHE', 'STATE')})
         password = secrets.token_hex(24)
         env.update(OPENCODE_CONFIG=str(config), OPENCODE_DB=str(db),
@@ -171,7 +246,8 @@ def run(exe, interactive=False, managed=False):
                 pid = server.pid
             fixture_env = {**env, 'OPENCODE_PASSWORD': password}
             version = wait_for_server(server, url, password, pid)
-            with patch.dict(os.environ, {**env, **options, 'MEGAWORKING_HOME': str(root / 'megaworking')}, clear=True):
+            with patch.dict(os.environ, {**env, **options, **codex_env,
+                                         'MEGAWORKING_HOME': str(root / 'megaworking')}, clear=True):
                 initial = workbench.mutate('sessions', {'agent': 'opencode'})
                 check(initial.get('backend') == 'opencode-v2' and not initial['sessions'],
                       'The managed service is not selected or is not empty.')
@@ -195,20 +271,28 @@ def run(exe, interactive=False, managed=False):
                 check('Run tests' not in packet and password not in packet and preview['bytes'] <= h.PROMPT_LIMIT,
                       'History, password or excessive text in handoff.')
                 check(not (project / '.agents').exists(), 'Preview wrote a Skill before confirmation.')
-                if interactive:
+                if codex:
+                    target, codex_version = codex_handoff(source, project, preview)
+                    target_info = {'codex': codex_version, 'packetReceived': True}
+                elif interactive:
                     target, answer, tokens = interactive_handoff(source, project, preview)
                 else:
                     target, answer, tokens = session(exe, project, fixture_env, url, packet, '--agent', 'handoff-target',
                                                      '--title', 'Synthetic V2 recipient')
-                answer = answer.strip()
-                answer = re.sub(r'\A```(?:json)?\s*|\s*```\Z', '', answer)
-                check(json.loads(answer) == {'id': 'A17', 'allow_edits': False}, f'Expected 2 task facts, got {answer!r}.')
+                if not codex:
+                    answer = re.sub(r'\A```(?:json)?\s*|\s*```\Z', '', answer.strip())
+                    check(json.loads(answer) == {'id': 'A17', 'allow_edits': False}, f'Expected 2 task facts, got {answer!r}.')
+                    target_info = {'facts': '2/2', 'lastStepTokens': tokens}
                 cards = workbench.mutate('sessions', {'agent': 'opencode'})['sessions']
-                check(target != source and any(c['id'] == target and c['directory'] == str(project) for c in cards),
+                check(any(c['id'] == source for c in cards), 'Source OpenCode session was removed.')
+                if codex:
+                    cards = workbench.mutate('sessions', {'agent': 'codex'})['sessions']
+                check(target != source and any(c['id'] == target and Path(c['directory']).samefile(project) for c in cards),
                       'Target did not start a fresh session in the original directory.')
+                check(not any(project.iterdir()), 'A file was written in the sample project.')
                 print(json.dumps({'openCode': version, 'model': MODEL, 'newSession': True, 'sameFolder': True,
-                                  'managed': managed, 'interactive': interactive, 'facts': '2/2', 'packetBytes': preview['bytes'],
-                                  'lastStepTokens': tokens}))
+                                  'managed': managed, 'interactive': interactive or codex,
+                                  'packetBytes': preview['bytes'], **target_info}))
         finally:
             if managed:
                 service('stop')
@@ -221,9 +305,11 @@ def run(exe, interactive=False, managed=False):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('opencode', type=Path)
-    parser.add_argument('--interactive', action='store_true', help='Verify the Windows TUI using optional pywinpty.')
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--interactive', action='store_true', help='Verify the Windows TUI using optional pywinpty.')
+    mode.add_argument('--codex', action='store_true', help='Verify prompt delivery to the installed Codex Windows TUI.')
     parser.add_argument('--managed', action='store_true', help='Verify automatic discovery of an isolated managed service.')
     args = parser.parse_args()
-    if args.interactive and os.name != 'nt':
-        parser.error('--interactive requires Windows and pywinpty')
-    run(args.opencode.resolve(strict=True), args.interactive, args.managed)
+    if (args.interactive or args.codex) and os.name != 'nt':
+        parser.error('--interactive and --codex require Windows and pywinpty')
+    run(args.opencode.resolve(strict=True), args.interactive, args.managed, args.codex)

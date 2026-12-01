@@ -104,6 +104,20 @@ Windows x64, OpenCode `2.4.3`, local Ollama `qwen2.5:7b`, one synthetic run on 2
 python scripts/check_opencode_v2.py C:\path\to\opencode.exe --managed --interactive
 ```
 
+<a id="opencode-v2-codex-windows"></a>
+
+## OpenCode V2 → Codex Windows 应用附带的 CLI
+
+2026-12-01，在 Windows x64 用 OpenCode `2.4.3` 和 Codex CLI `0.171.0-alpha.13.2` 验证。v0.3.8 能找到这个桌面版自带的 CLI，但默认启动报告本地包不完整并退出。v0.3.9 在确认交接时先检查已注册应用所带 CLI 的帮助；支持 `--no-daemon` 才加此参数。独立安装的 CLI 不变。修复后 Codex 在原目录创建交互会话并收到 **652 字节**的短包，OpenCode 来源会话和样例项目均未改变。
+
+On Windows, the registered desktop bundle could be found but its CLI exited during default daemon startup. With v0.3.9, the installed CLI started in the original folder and recorded the reviewed **652-byte packet** as a user message in a fresh interactive session. This is a synthetic maintainer check of launch and delivery, not a Codex model accuracy, token, or external pilot result.
+
+On Windows with OpenCode V2, the registered Codex app, local Ollama `qwen2.5:7b` for the source fixture, and `pywinpty`, run:
+
+```powershell
+python scripts/check_opencode_v2.py C:\path\to\opencode.exe --managed --codex
+```
+
 <a id="bare-continue"></a>
 
 ## 只有「继续」时的对照 / Bare "Continue" comparison
