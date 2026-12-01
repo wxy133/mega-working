@@ -2,7 +2,7 @@
 
 **Switch coding agents without starting over.** Drag a session onto another agent, review the short handoff, and open a fresh session in the same local folder. If the chat has grown too long, hand it back to the same agent.
 
-[Try the live demo](https://wxy133.github.io/mega-working/?lang=en) · [Windows download](https://github.com/wxy133/mega-working/releases/download/v0.3.6/megaworking-windows-x64.zip) · [Help test an agent](https://github.com/wxy133/mega-working/issues/1) · [简体中文](README.md)
+[Try the live demo](https://wxy133.github.io/mega-working/?lang=en) · [Windows download](https://github.com/wxy133/mega-working/releases/download/v0.3.7/megaworking-windows-x64.zip) · [Help test an agent](https://github.com/wxy133/mega-working/issues/1) · [简体中文](README.md)
 
 ![Drag a demo session from Codex to OpenCode and confirm the handoff](assets/galaxy-demo.gif)
 
@@ -10,7 +10,7 @@
 
 ## Try it
 
-**Windows x64:** [Download the v0.3.6 portable ZIP](https://github.com/wxy133/mega-working/releases/download/v0.3.6/megaworking-windows-x64.zip), extract all files, and double-click `megaworking.cmd`. No separate Python or Git install is needed; install and sign into your target agent separately. [Release notes and checksum](https://github.com/wxy133/mega-working/releases/tag/v0.3.6) · [All releases](https://github.com/wxy133/mega-working/releases)
+**Windows x64:** [Download the v0.3.7 portable ZIP](https://github.com/wxy133/mega-working/releases/download/v0.3.7/megaworking-windows-x64.zip), extract all files, and double-click `megaworking.cmd`. No separate Python or Git install is needed; install and sign into your target agent separately. [Release notes and checksum](https://github.com/wxy133/mega-working/releases/tag/v0.3.7) · [All releases](https://github.com/wxy133/mega-working/releases)
 
 To run from source, use Python 3.10+ and either clone or download the source. No Python packages or API keys are needed. Git enriches the handoff when present and is required by the separate Git checkpoint CLI.
 
@@ -20,7 +20,7 @@ cd mega-working
 .\megaworking.cmd ui
 ```
 
-Open **Demo (演示)** to try a handoff without installing an agent. In **Local (本机)** mode, select a detected agent, then drag a session from the list at the right. You can also use the arrow on a session to choose a recipient that is not installed.
+The local map follows your browser language; switch between English and Chinese at the top right. Open **Demo** to try a handoff without installing an agent. In **Local** mode, select a detected agent, then drag a session from the list at the right. You can also use the arrow on a session to choose a recipient that is not installed.
 
 | Tools | Read local sessions | Receive handoffs |
 | --- | --- | --- |
@@ -47,7 +47,7 @@ When you prepare a handoff, megaworking looks for three independent requests of 
 ## Standalone Skill and team pilot
 
 - **Prefer not to install the desktop app?** The [standalone paid Skill on Agensi](https://www.agensi.io/skills/megaworking-handoff-coding-agent-checkpoints) turns the current task into a paste-ready checkpoint. It does not read local chat history or launch another agent, and it is not required for the free star map.
-- **Switch agents as a team?** [Run the sample handoff](docs/team-pilot.md#en) and [share a one-line result](https://github.com/wxy133/mega-working/discussions/6). Compare it with your manual workflow without sharing logs or paying for the pilot.
+- **Switch agents as a team?** [Run one sample handoff](docs/team-pilot.md#en) and [share a one-line result](https://github.com/wxy133/mega-working/discussions/6), including where you got stuck. The manual comparison is optional. No private logs or pilot fee.
 
 ## What gets transferred
 

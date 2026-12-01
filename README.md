@@ -5,7 +5,7 @@
 <p align="center"><strong>换工具不掉进度，开新会话不背历史。</strong></p>
 <p align="center">Codex · OpenCode · Trae · Claude Code · Gemini CLI · Grok Build · 更多</p>
 <p align="center">
-  <a href="https://wxy133.github.io/mega-working/?lang=zh"><strong>在线试玩</strong></a> · <a href="https://github.com/wxy133/mega-working/releases/download/v0.3.6/megaworking-windows-x64.zip">Windows 下载</a> · <a href="#compatibility">工具兼容性</a> ·
+  <a href="https://wxy133.github.io/mega-working/?lang=zh"><strong>在线试玩</strong></a> · <a href="https://github.com/wxy133/mega-working/releases/download/v0.3.7/megaworking-windows-x64.zip">Windows 下载</a> · <a href="#compatibility">工具兼容性</a> ·
   <a href="https://github.com/wxy133/mega-working/issues/1">帮测一个 Agent</a> · <a href="README.en.md">English</a>
 </p>
 <p align="center">
@@ -36,7 +36,7 @@
 
 ## 快速开始
 
-**Windows x64：** [下载 v0.3.6 便携版 ZIP](https://github.com/wxy133/mega-working/releases/download/v0.3.6/megaworking-windows-x64.zip)，完整解压后双击 `megaworking.cmd`。不需要另装 Python 或 Git；接收交接的 Agent CLI 仍需自行安装和登录。[版本说明与校验值](https://github.com/wxy133/mega-working/releases/tag/v0.3.6) · [所有版本](https://github.com/wxy133/mega-working/releases)
+**Windows x64：** [下载 v0.3.7 便携版 ZIP](https://github.com/wxy133/mega-working/releases/download/v0.3.7/megaworking-windows-x64.zip)，完整解压后双击 `megaworking.cmd`。不需要另装 Python 或 Git；接收交接的 Agent CLI 仍需自行安装和登录。星图默认跟随浏览器语言，右上角可切换中英文。[版本说明与校验值](https://github.com/wxy133/mega-working/releases/tag/v0.3.7) · [所有版本](https://github.com/wxy133/mega-working/releases)
 
 从源码运行需要 **Python 3.10+**，不需要装 Python 包或提供 API 密钥。以下用 Git 获取源码，也可以在 GitHub 下载源码 ZIP。Git 可用时会补充项目信息；只有独立的 Git 检查点 CLI 把 Git 作为必需项。
 
@@ -87,7 +87,7 @@ Google 在 2026 年 6 月 18 日将 Gemini CLI 的免费和 Google One 用户迁
 ## 独立 Skill 与团队试点
 
 - **不想安装桌面版？** [Agensi 上的独立付费 Skill](https://www.agensi.io/skills/megaworking-handoff-coding-agent-checkpoints)可把当前任务整理成一段可粘贴的检查点。它不读本机历史、不启动其他 Agent，不是使用免费星图的前置条件。
-- **团队经常切换 Agent？** [直接跑一遍试点样例](docs/team-pilot.md#zh)，对照手动交接，再[回一行结果](https://github.com/wxy133/mega-working/discussions/6)。不收试点费，不需要提供真实聊天记录。
+- **团队经常切换 Agent？** [试一次样例交接](docs/team-pilot.md#zh)，到[试点讨论](https://github.com/wxy133/mega-working/discussions/6)回一行结果或最先卡住的步骤。手动对照可选，不收试点费，不需要提交真实聊天记录。
 
 ## CLI 与项目 Skill
 
