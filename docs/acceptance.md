@@ -104,7 +104,11 @@ Windows x64, OpenCode `2.4.3`, local Ollama `qwen2.5:7b`, one synthetic run on 2
 python scripts/check_opencode_v2.py C:\path\to\opencode.exe --managed --interactive
 ```
 
-## 只有「继续」时的对照
+<a id="bare-continue"></a>
+
+## 只有「继续」时的对照 / Bare "Continue" comparison
+
+The source session ends with `Continue` after a concrete request to check duplicate ID A17 without editing files. The source agent replies only `PENDING`. Two fresh OpenCode sessions receive the same handoff, except one also gets the previous specific user request, marked unverified. Tools are disabled in both receiving sessions. On OpenCode `1.19.6` with local Ollama `qwen2.5:7b`, the receiver recovered **0/2** facts without that line and **2/2** with it. This is one synthetic comparison, not a general accuracy or token-savings claim. Run the command below to reproduce it; see the table for payload size and receiving-side token counts.
 
 `--compare-follow-up` 在同一个合成源会话中先提出「检查重复 ID A17，禁止修改文件」，随后只说 `Continue`。来源 Agent 被固定为只回复 `PENDING`，标题不包含任务事实。两个新的 `opencode run` 会话分别收到原始交接包和去掉「此前任务线索」的同一份交接包。检查新会话能否恢复重复 ID 和禁止编辑这两个预设事实；工具权限全关，不执行任务。
 
