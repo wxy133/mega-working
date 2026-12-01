@@ -2,7 +2,7 @@
 
 **Switch coding agents without starting over.** Drag a session onto another agent, review the short handoff, and open a fresh session in the same local folder. If the chat has grown too long, hand it back to the same agent.
 
-[Try the live demo](https://wxy133.github.io/mega-working/?lang=en) · [Windows download](https://github.com/wxy133/mega-working/releases/download/v0.3.9/megaworking-windows-x64.zip) · [Help test an agent](https://github.com/wxy133/mega-working/issues/1) · [简体中文](README.md)
+[Try the live demo](https://wxy133.github.io/mega-working/?lang=en) · [Windows download](https://github.com/wxy133/mega-working/releases/download/v0.3.9/megaworking-windows-x64.zip) · [Team pilot](docs/team-pilot.md#en) · [Help test an agent](https://github.com/wxy133/mega-working/issues/1) · [简体中文](README.md)
 
 ![Drag a demo session from Codex to OpenCode and confirm the handoff](assets/galaxy-demo.gif)
 

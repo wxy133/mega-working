@@ -6,7 +6,7 @@
 <p align="center">Codex · OpenCode · Trae · Claude Code · Gemini CLI · Grok Build · 更多</p>
 <p align="center">
   <a href="https://wxy133.github.io/mega-working/?lang=zh"><strong>在线试玩</strong></a> · <a href="https://github.com/wxy133/mega-working/releases/download/v0.3.9/megaworking-windows-x64.zip">Windows 下载</a> · <a href="#compatibility">工具兼容性</a> ·
-  <a href="https://github.com/wxy133/mega-working/issues/1">帮测一个 Agent</a> · <a href="README.en.md">English</a>
+  <a href="docs/team-pilot.md#zh">团队试点</a> · <a href="https://github.com/wxy133/mega-working/issues/1">帮测一个 Agent</a> · <a href="README.en.md">English</a>
 </p>
 <p align="center">
   <a href="https://github.com/wxy133/mega-working/actions/workflows/tests.yml"><img src="https://github.com/wxy133/mega-working/actions/workflows/tests.yml/badge.svg" alt="Tests"></a>

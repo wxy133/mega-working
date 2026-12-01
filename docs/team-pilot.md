@@ -37,6 +37,8 @@ Use the [Windows portable app](../README.en.md#try-it) and two supported CLI age
 Agent A version -> Agent B version | Windows | fresh + same folder: yes/no | facts: __/3 or first blocker: __
 ```
 
+**When moving on to real work:** The short packet preserves the previous agent's report as unverified. An unchanged Git status line does not mean the file contents stayed the same. Rerun any check you rely on after relevant edits; the handoff does not transfer the source agent's permissions or approvals.
+
 **Need a different pair before you can test?** In the same thread, post the source and target versions, OS, how often you make that handoff, and one outcome you need (for example, start a fresh target session in the original folder with one constraint intact). We can see if it is reproducible before discussing any optional support. No real chats, private paths, repo URLs, tokens, or contact details.
 
 **Optional manual comparison:** From the same source, create another fresh target session using your normal process. Ask the same question and score it separately. For each run start when the source session is ready and stop when the target has context, before the scoring question. Record seconds, deliberate actions (including pasting), and which apps were already open. Swap run order on a repeat. This measures one synthetic task, not general accuracy, token savings, or safety.
@@ -67,6 +69,8 @@ Agent A version -> Agent B version | Windows | fresh + same folder: yes/no | fac
 ```text
 来源和目标版本 | Windows | 新会话且原目录：是/否 | 命中：__/3 或最先卡在哪：__
 ```
+
+**试完要接手真实任务时：** 短包会把旧 Agent 的报告标为未核实。Git 状态行不变，不代表文件内容没变；相关文件改过，就重跑要依赖的检查。交接不继承来源 Agent 的运行权限或批准。
 
 **必须适配某个组合才能试？** 在同一个讨论里留下来源和目标版本、系统、平时多久交接一次，以及一个验收结果（例如在原目录打开新会话，保留一条约束）。先判断能不能用合成项目复现，再讨论是否需要额外支持。不贴真实对话、私有路径、私库地址、凭据或个人联系方式。
 
