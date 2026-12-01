@@ -54,7 +54,8 @@ class AgentToolTests(unittest.TestCase):
 
     def test_known_cli_distinguishes_missing_shim_and_unsupported_platform(self):
         with tempfile.TemporaryDirectory() as temp, patch('agent_tools._windows', return_value=True), patch(
-                'agent_tools._candidate_dirs', return_value=[Path(temp)]):
+                'agent_tools._candidate_dirs', return_value=[Path(temp)]), patch(
+                    'agent_tools._codex_package_roots', return_value=[]):
             self.assertEqual(agent_tools.launcher_state('codex', *agent_tools.probe('codex')), 'not-found')
             (Path(temp) / 'codex.cmd').touch()
             self.assertEqual(agent_tools.launcher_state('codex', *agent_tools.probe('codex')), 'unsupported-launcher')
@@ -63,6 +64,40 @@ class AgentToolTests(unittest.TestCase):
         with patch('agent_tools._windows', return_value=False), patch(
                 'agent_tools.shutil.which', return_value=str(Path.home() / 'bin' / 'codex')):
             self.assertEqual(agent_tools.launcher_state('codex', *agent_tools.probe('codex')), 'manual-platform')
+
+    def test_registered_codex_package_is_a_fallback_not_a_path_override(self):
+        with tempfile.TemporaryDirectory() as temp, patch('agent_tools._windows', return_value=True):
+            root = Path(temp)
+            package = root / 'store package'
+            bundled = package / 'app/resources/codex.exe'
+            bundled.parent.mkdir(parents=True)
+            bundled.touch()
+            with patch('agent_tools._candidate_dirs', return_value=[root]), patch(
+                    'agent_tools._codex_package_roots', return_value=[package]) as packages:
+                self.assertEqual(agent_tools.probe('opencode'), (False, None))
+                packages.assert_not_called()
+                self.assertEqual(agent_tools.probe('codex'), (True, [str(bundled)]))
+                packages.assert_called_once()
+                direct = root / 'codex.exe'
+                direct.touch()
+                self.assertEqual(agent_tools.probe('codex'), (True, [str(direct)]))
+                packages.assert_called_once()
+
+    def test_codex_package_requires_one_known_executable(self):
+        with tempfile.TemporaryDirectory() as temp, patch('agent_tools._windows', return_value=True), patch(
+                'agent_tools._candidate_dirs', return_value=[]):
+            root = Path(temp)
+            with patch('agent_tools._codex_package_roots', return_value=[Path('relative')]):
+                self.assertEqual(agent_tools.probe('codex'), (False, None))
+            with patch('agent_tools._codex_package_roots', return_value=[root]):
+                self.assertEqual(agent_tools.probe('codex'), (True, None))
+            packages = [root / 'first', root / 'second']
+            for package in packages:
+                exe = package / 'app/resources/codex.exe'
+                exe.parent.mkdir(parents=True)
+                exe.touch()
+            with patch('agent_tools._codex_package_roots', return_value=packages):
+                self.assertEqual(agent_tools.probe('codex'), (True, None))
 
     def test_catalog_distinguishes_local_sources_launchers_and_web(self):
         catalog = agent_tools.catalog(workbench.agent_sessions.ADAPTERS)

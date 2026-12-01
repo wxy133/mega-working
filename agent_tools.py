@@ -63,6 +63,43 @@ def _candidate_dirs(tool):
             yield Path(value) / suffix
 
 
+def _codex_package_roots():
+    if os.name != 'nt':
+        return
+    import ctypes as c
+    from ctypes import wintypes as w
+
+    try:
+        packages = c.windll.kernel32.GetPackagesByPackageFamily
+        location = c.windll.kernel32.GetPackagePathByFullName
+    except (AttributeError, OSError):
+        return
+    uint_ptr = c.POINTER(c.c_uint32)
+    packages.argtypes = (w.LPCWSTR, uint_ptr, c.POINTER(w.LPWSTR), uint_ptr, w.LPWSTR)
+    packages.restype = w.LONG
+    location.argtypes = (w.LPCWSTR, uint_ptr, w.LPWSTR)
+    location.restype = w.LONG
+
+    family = 'OpenAI.Codex_2p2nqsd0c76g0'
+    count, length = c.c_uint32(), c.c_uint32()
+    insufficient_buffer = 122
+    # AppModel returns the buffer sizes on the first call and fills them on the second.
+    if packages(family, c.byref(count), None, c.byref(length), None) != insufficient_buffer:
+        return
+    if not (0 < count.value <= 32 and 0 < length.value <= 16384):
+        return
+    names, buffer = (w.LPWSTR * count.value)(), c.create_unicode_buffer(length.value)
+    if packages(family, c.byref(count), names, c.byref(length), buffer) != 0:
+        return
+    for name in names:
+        size = c.c_uint32()
+        if not name or location(name, c.byref(size), None) != insufficient_buffer or not 0 < size.value <= 32768:
+            continue
+        path = c.create_unicode_buffer(size.value)
+        if location(name, c.byref(size), path) == 0:
+            yield Path(path.value)
+
+
 def probe(target):
     """Return (detected, safe argv prefix), without running the CLI."""
     tool = TOOLS.get(target)
@@ -91,6 +128,13 @@ def probe(target):
             node = next((base / 'node.exe' for base in (folder, *folders) if (base / 'node.exe').is_file()), None)
             if node:
                 return True, [str(node), str(path)]
+    if target == 'codex':
+        candidates = {root / 'app' / 'resources' / 'codex.exe' for root in _codex_package_roots()
+                      if root.is_absolute() and not root.as_posix().startswith('//')}
+        usable = [exe for exe in candidates if exe.is_file()]
+        if len(usable) == 1:
+            return True, [str(usable[0])]
+        detected = detected or bool(candidates)
     return detected, None
 
 

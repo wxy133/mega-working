@@ -1,12 +1,12 @@
 """Exercise the packaged Windows app without system Python, Git, or agent CLIs."""
 
+import argparse
 import hashlib
 import json
 import os
 from pathlib import Path
 from queue import Queue
 import subprocess
-import sys
 from tempfile import TemporaryDirectory
 from threading import Thread
 from urllib.request import Request, urlopen
@@ -18,7 +18,7 @@ def check(condition, message):
         raise AssertionError(message)
 
 
-def smoke(archive):
+def smoke(archive, *, expect_registered_codex=False):
     with TemporaryDirectory(prefix='megaworking portable ') as tmp:
         temp = Path(tmp)
         with ZipFile(archive) as bundle:
@@ -70,8 +70,11 @@ def smoke(archive):
             for asset in ('app.css', 'galaxy.css', 'app.js', 'galaxy.js', 'icons.svg', 'icon.svg',
                           'agent-codex.png', 'agent-trae.png'):
                 check(bool(request(asset)), f'Missing packaged asset: {asset}')
-            catalog = json.loads(request('api/boot'))['catalog']
-            check({'codex', 'opencode', 'trae', 'gemini'} <= catalog.keys(), 'Missing agent catalog.')
+            boot = json.loads(request('api/boot'))
+            check({'codex', 'opencode', 'trae', 'gemini'} <= boot['catalog'].keys(), 'Missing agent catalog.')
+            if expect_registered_codex:
+                check(boot['launcherStates']['codex'] == 'ready' and boot['agents']['codex'],
+                      'The packaged app must find the registered Codex launcher outside PATH.')
             sessions = json.loads(request('api/sessions', {'agent': 'trae'}))['sessions']
             check(len(sessions) == 1, 'The packaged server must read the isolated checkpoint.')
             preview = json.loads(request('api/session-preview', {'agent': 'trae', 'id': sessions[0]['id']}))
@@ -88,7 +91,14 @@ def smoke(archive):
             server.wait(timeout=15)
             server.stdout.close()
     print('Portable Windows smoke passed: app, assets, loopback, Trae checkpoint and Gemini JSONL handoff.')
+    if expect_registered_codex:
+        print('Registered Codex: detected and ready with no Codex CLI on PATH.')
 
 
 if __name__ == '__main__':
-    smoke(Path(sys.argv[1]))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('archive', type=Path)
+    parser.add_argument('--expect-registered-codex', action='store_true',
+                        help='Requires a registered Codex desktop package with its bundled CLI.')
+    args = parser.parse_args()
+    smoke(args.archive, expect_registered_codex=args.expect_registered_codex)
