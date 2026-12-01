@@ -5,8 +5,8 @@
 <p align="center"><strong>换工具不掉进度，开新会话不背历史。</strong></p>
 <p align="center">Codex · OpenCode · Trae · Claude Code · Gemini CLI · Grok Build · 更多</p>
 <p align="center">
-  <a href="https://wxy133.github.io/mega-working/?lang=zh"><strong>在线试玩</strong></a> · <a href="#quick-start">本机运行</a> · <a href="#compatibility">工具兼容性</a> ·
-  <a href="docs/acceptance.md">实测与验收</a> · <a href="CONTRIBUTING.md">参与贡献</a> · <a href="README.en.md">English</a>
+  <a href="https://wxy133.github.io/mega-working/?lang=zh"><strong>在线试玩</strong></a> · <a href="https://github.com/wxy133/mega-working/releases">Windows 下载</a> · <a href="#compatibility">工具兼容性</a> ·
+  <a href="https://github.com/wxy133/mega-working/issues/1">帮测一个 Agent</a> · <a href="README.en.md">English</a>
 </p>
 <p align="center">
   <a href="https://github.com/wxy133/mega-working/actions/workflows/tests.yml"><img src="https://github.com/wxy133/mega-working/actions/workflows/tests.yml/badge.svg" alt="Tests"></a>
@@ -19,9 +19,7 @@
 
 动图使用演示数据。megaworking 在本机整理交接包，限制为 **6,000 UTF-8 字节**，不发送全量历史，也不另调模型做总结。
 
-[Codex ↔ OpenCode 双向实测](docs/acceptance.md#codex-opencode-round-trip)：用真实 CLI 和本机模型验证原目录、新会话和两项预设任务事实。示例与复跑命令公开，不用个人会话。
-
-[Claude Code ↔ OpenCode 双向实测](docs/acceptance.md#claude-opencode-round-trip)：两边都从原目录开新会话接住了合成任务，短包分别为 708 和 650 字节。
+**v0.3.4 新增 Gemini CLI 会话来源。** 在 Windows 的合成任务里，Gemini 会话最后只剩一句「Continue」。**680 字节**的交接包让新开的 OpenCode 会话在原目录找回两项任务事实。[查看实验条件与复跑命令](docs/acceptance.md#gemini-cli-handoff)。
 
 <a id="use-cases"></a>
 
@@ -38,7 +36,7 @@
 
 ## 快速开始
 
-**Windows x64：** 在 [GitHub Releases](https://github.com/wxy133/mega-working/releases) 下载 `megaworking-windows-x64.zip`，解压后双击 `megaworking.cmd`。关闭命令窗口即可停止。不需要安装 Python 或 Git；接收交接的 Agent CLI 仍需自行安装和登录。OpenCode V2 一键启动需要 v0.3.3 或当前源码，v0.3.2 向 V2 交接仍需复制。
+**Windows x64：** 在 [GitHub Releases](https://github.com/wxy133/mega-working/releases) 下载带 `megaworking-windows-x64.zip` 附件的版本，解压后双击 `megaworking.cmd`。不需要安装 Python 或 Git；接收交接的 Agent CLI 仍需自行安装和登录。读取 Gemini 会话需要 **v0.3.4 或更新**，OpenCode V2 一键启动需要 **v0.3.3 或更新**。若所需版本没有 ZIP，可用下方源码方式。
 
 从源码运行需要 **Python 3.10+**，不需要装 Python 包或提供 API 密钥。以下用 Git 获取源码，也可以在 GitHub 下载源码 ZIP。Git 可用时会补充项目信息；只有独立的 Git 检查点 CLI 把 Git 作为必需项。
 
@@ -50,7 +48,7 @@ cd mega-working
 
 先试[在线星图](https://wxy133.github.io/mega-working/?lang=zh)，不用安装 Python 或 Agent。在线版只用演示会话；交接本机项目需要运行本机版。macOS / Linux 可用 `python3 handoff.py ui` 体验星图和复制流程。
 
-1. 点击 Codex、OpenCode 或 Claude Code，在星图右缘选择本机会话。卡片使用来源工具记录的工作目录，不必先打开项目或填 Git 地址。
+1. 点击 Codex、OpenCode、Claude Code 或 Gemini CLI，在星图右缘选择本机会话。卡片使用来源工具记录的工作目录，不必先打开项目或填 Git 地址。
 2. 把卡片拖到目标 Agent，或点击卡片箭头打开预览。核对识别的目录、简短任务线索和载荷大小。来源和目标可以相同。
 3. 确认后，支持的 CLI 在 Windows 上从原目录启动新会话。目标还没安装，或只能使用网页时，从同一个预览选择复制交接包。
 
@@ -68,12 +66,13 @@ cd mega-working
 | --- | --- | --- |
 | Codex CLI、Claude Code、OpenCode V1 | 支持 | 在原目录启动交互式新会话，并传入短交接包 |
 | OpenCode V2 | [可选本机服务连接](docs/opencode-v2.md#setup) | Windows 使用 V2 CLI 在指定服务和原目录开新会话；没有兼容 CLI 时可复制 |
-| Gemini CLI、Antigravity CLI、Cursor CLI、独立 GitHub Copilot CLI | 未接入 | 在原目录启动交互式新会话，并传入短交接包 |
+| Gemini CLI | [已实测 0.71.1 JSONL 主会话](docs/acceptance.md#gemini-cli-handoff)，需 v0.3.4 或当前源码 | 在原目录启动交互式新会话，并传入短交接包 |
+| Antigravity CLI、Cursor CLI、独立 GitHub Copilot CLI | 未接入 | 在原目录启动交互式新会话，并传入短交接包 |
 | Grok Build | 未接入 | 在原目录启动 CLI，同时复制交接包，手动粘贴 |
 | Trae | [手动导入的检查点](docs/workflows.md#trae-capture)，不读取 Trae 历史 | 只复制交接包 |
 | Claude / Grok / Gemini / ChatGPT 网页版、其他工具 | 未接入 | 只复制交接包，不模拟网页输入，不自动上传 |
 
-Google 在 2026 年 6 月 18 日将 Gemini CLI 的免费和 Google One 用户迁至 [Antigravity CLI](https://antigravity.google/docs/getting-started?tab=cli)，两者在目录里分开列出。VS Code 内的 Copilot 不等同于独立 GitHub Copilot CLI。Claude Code 的非交互 CLI 已完成本机实测；Gemini / Antigravity 和 Grok 等仍主要用测试数据核对启动参数。
+Google 在 2026 年 6 月 18 日将 Gemini CLI 的免费和 Google One 用户迁至 [Antigravity CLI](https://antigravity.google/docs/getting-started?tab=cli)，两者在目录里分开列出。VS Code 内的 Copilot 不等同于独立 GitHub Copilot CLI。Claude Code 已完成非交互 CLI 双向实测；Gemini 已验证为交接来源。Gemini 交互接收、Antigravity 和 Grok 仍主要核对了启动参数。
 
 会话列表仅读取本地索引或会话文件开头；预览才从选中会话提取少量近期任务线索，不复制历史、不写入 Agent 存储，也不调用额外的模型。Git 信息能取到时才加入交接包，不是前置条件。无法确认原目录的会话不生成交接包。真实配额尚未接入。可复跑 [OpenCode 1.19.6 合成会话接手](docs/acceptance.md#opencode-cli-round-trip) 或阅读 [短包与长输入对照](docs/acceptance.md#本机记录)。
 
@@ -81,7 +80,7 @@ Google 在 2026 年 6 月 18 日将 Gemini CLI 的免费和 Google One 用户迁
 
 ## 交接时沉淀 Skill
 
-同一个会话里多次说「运行项目测试」？交接预览发现至少 **3 次独立请求**，就会显示可审阅的 Skill 草稿。点「保存到项目」才会写入 `.agents/skills/`；不保存也能照常交接。草稿只用内置流程模板，不保留聊天原文、不装钩子、不占交接包预算。当前支持 Codex、OpenCode、Claude Code 的五类明确任务，详见 [识别范围与复跑方法](docs/routines.md)。
+同一个会话里多次说「运行项目测试」？交接预览发现至少 **3 次独立请求**，就会显示可审阅的 Skill 草稿。点「保存到项目」才会写入 `.agents/skills/`；不保存也能照常交接。草稿只用内置流程模板，不保留聊天原文、不装钩子、不占交接包预算。当前支持 Codex、OpenCode、Claude Code 和 Gemini CLI 的五类明确任务，详见 [识别范围与复跑方法](docs/routines.md)。
 
 ## CLI 与项目 Skill
 
@@ -141,9 +140,11 @@ Google 在 2026 年 6 月 18 日将 Gemini CLI 的免费和 Google One 用户迁
 
 - Windows 初次使用默认写入 `%LOCALAPPDATA%\megaworking\worktrees`；已有 `%LOCALAPPDATA%\Handoff` 则继续使用以保留存量检查点。可用 `MEGAWORKING_HOME` 覆盖。检查点是本机明文，不存于 Git 项目内。产品本身不发送模型请求；目标工具按其模型与隐私设置处理。不要把密钥、令牌或私密日志放进检查点。
 - **6,000 UTF-8 字节是序列化载荷硬上限，不是 token 承诺。** 模型分词、系统提示、启动指令和后续工具读取另算。超长任务更新会被拒绝，不会悄悄截掉关键约束。Windows 剪贴板可能把 LF 转成 CRLF，界面预算对应序列化原文。
-- 星图可读取仍可用的 Codex / OpenCode / Claude Code 会话。独立 `handoff.cmd continue` 命令仍使用手动检查点，仅支持 Codex 和 OpenCode；也可用 `draft` 根据现有文件、Git 状态和已知事实补一份。megaworking 不监测上下文用量，也不会在用户发起交接之前自动关闭或重开会话。
+- 星图可读取仍可用的 Codex / OpenCode / Claude Code / Gemini CLI 会话。独立 `handoff.cmd continue` 命令仍使用手动检查点，仅支持 Codex 和 OpenCode；也可用 `draft` 根据现有文件、Git 状态和已知事实补一份。megaworking 不监测上下文用量，也不会在用户发起交接之前自动关闭或重开会话。
 
 ## 实测与贡献
+
+已用真实 CLI、本机模型和合成任务复跑 [Codex ↔ OpenCode](docs/acceptance.md#codex-opencode-round-trip) 与 [Claude Code ↔ OpenCode](docs/acceptance.md#claude-opencode-round-trip)。兼容性以各场景的验收范围为准；欢迎在 [兼容性征集](https://github.com/wxy133/mega-working/issues/1) 补一个真实终端的结果。
 
 ```powershell
 python -m unittest discover -s tests -v

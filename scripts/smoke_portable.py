@@ -1,5 +1,6 @@
 """Exercise the packaged Windows app without system Python, Git, or agent CLIs."""
 
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -25,8 +26,20 @@ def smoke(archive):
         folder = temp / 'megaworking'
         project = temp / 'Example project'
         project.mkdir()
+        project = project.resolve()
+        gemini_home = temp / 'Gemini home'
+        gemini_project = gemini_home / '.gemini' / 'tmp' / 'example-project'
+        chats = gemini_project / 'chats'
+        chats.mkdir(parents=True)
+        (gemini_project / '.project_root').write_text(os.path.normcase(str(project)), encoding='utf-8')
+        session_id = 'eee0d814-b686-4d7a-a674-bdbeec0bf39b'
+        session_file = chats / 'session-2026-11-30T06-48-eee0d814.jsonl'
+        session_file.write_text('\n'.join(map(json.dumps, (
+            {'sessionId': session_id, 'kind': 'main', 'projectHash': hashlib.sha256(str(project).encode()).hexdigest()},
+            {'id': 'synthetic-message', 'type': 'user', 'content': [{'text': 'Inspect the Gemini fixture.'}]},
+        ))) + '\n', encoding='utf-8')
         isolated = {**os.environ, 'PATH': str(Path(os.environ['SystemRoot']) / 'System32'),
-                    'MEGAWORKING_HOME': str(temp / 'local data')}
+                    'MEGAWORKING_HOME': str(temp / 'local data'), 'GEMINI_CLI_HOME': str(gemini_home)}
         launcher = [os.environ['ComSpec'], '/d', '/c', 'call', str(folder / 'megaworking.cmd')]
         result = subprocess.run([*launcher, '--version'], cwd=project, env=isolated,
                                 check=True, capture_output=True, timeout=15)
@@ -55,18 +68,23 @@ def smoke(archive):
                           'agent-codex.png', 'agent-trae.png'):
                 check(bool(request(asset)), f'Missing packaged asset: {asset}')
             catalog = json.loads(request('api/boot'))['catalog']
-            check({'codex', 'opencode', 'trae'} <= catalog.keys(), 'Missing agent catalog.')
+            check({'codex', 'opencode', 'trae', 'gemini'} <= catalog.keys(), 'Missing agent catalog.')
             sessions = json.loads(request('api/sessions', {'agent': 'trae'}))['sessions']
             check(len(sessions) == 1, 'The packaged server must read the isolated checkpoint.')
             preview = json.loads(request('api/session-preview', {'agent': 'trae', 'id': sessions[0]['id']}))
             check(Path(preview['directory']).samefile(project), 'The original working folder must be preserved.')
             check('Inspect the fixture.' in preview['packet'] and preview['bytes'] <= 6000,
                   'The packaged server must return a bounded handoff.')
+            sessions = json.loads(request('api/sessions', {'agent': 'gemini'}))['sessions']
+            check([card['id'] for card in sessions] == [session_id], 'Missing Gemini JSONL session in the portable app.')
+            preview = json.loads(request('api/session-preview', {'agent': 'gemini', 'id': session_id}))
+            check(Path(preview['directory']).samefile(project) and 'Inspect the Gemini fixture.' in preview['packet'],
+                  'The packaged Gemini adapter must keep the original directory and request.')
         finally:
             subprocess.run(['taskkill', '/pid', str(server.pid), '/t', '/f'], capture_output=True, timeout=15)
             server.wait(timeout=15)
             server.stdout.close()
-    print('Portable Windows smoke passed: app, assets, loopback, and a non-Git SQLite checkpoint.')
+    print('Portable Windows smoke passed: app, assets, loopback, Trae checkpoint and Gemini JSONL handoff.')
 
 
 if __name__ == '__main__':

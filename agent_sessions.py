@@ -13,12 +13,13 @@ from typing import NamedTuple
 
 import agent_tools
 import captures
+import gemini_sessions
 import handoff as h
 import opencode_v2
 import routines
 
 
-ADAPTERS = ('codex', 'opencode', 'claude')
+ADAPTERS = ('codex', 'opencode', 'claude', 'gemini')
 SOURCES = (*ADAPTERS, 'trae')
 LIST_LIMIT = 20
 SCAN_LIMIT = 80
@@ -198,6 +199,16 @@ def list_sessions(agent):
             if len(cards) == LIST_LIMIT:
                 break
         return {'supported': True, 'sessions': cards}
+    if agent == 'gemini':
+        cards = []
+        seen = set()
+        for updated, path, directory in heapq.nlargest(SCAN_LIMIT, gemini_sessions.candidates()):
+            if (card := gemini_card(updated, path, directory)) and card['id'] not in seen:
+                cards.append(card)
+                seen.add(card['id'])
+                if len(cards) == LIST_LIMIT:
+                    break
+        return {'supported': True, 'sessions': cards}
     if agent == 'opencode' and opencode_v2.configured():
         client = opencode_v2.connect()
         cards = []
@@ -240,6 +251,39 @@ def recent_lines(path):
     if start:
         data = data.partition(b'\n')[2]
     return entries(reversed(data.split(b'\n')))
+
+
+def gemini_card(updated, path, directory):
+    if not (header := gemini_sessions.header(path, directory)):
+        return None
+    session_id, lines = header
+    title = next((title for _, role, text, _ in gemini_sessions.messages(entries(lines))
+                  if role == 'user' and (title := safe_text(text, 300))), 'Untitled session')
+    return {'id': session_id, 'title': title, 'directory': str(directory),
+            'project': directory.name or str(directory), 'updated': updated}
+
+
+def gemini_context(session_id, with_skills):
+    if not gemini_sessions.SESSION_ID.fullmatch(session_id):
+        raise h.HandoffError('请选择有效的 Gemini CLI 会话。')
+    selected = None
+    for updated, path, directory in gemini_sessions.candidates(session_id):
+        if (card := gemini_card(updated, path, directory)) and card['id'] == session_id:
+            if selected:
+                raise h.HandoffError('找不到唯一的 Gemini CLI 会话。')
+            selected = card, path
+    if not selected:
+        raise h.HandoffError('无法确认 Gemini CLI 会话或它的原工作目录。')
+    card, path = selected
+    records = list(gemini_sessions.messages(recent_lines(path)))
+    excerpt = choose_excerpt((user_role(text) if role == 'user' and plain else role,
+                              safe_text(text, 950 if role == 'user' else 825))
+                             for _, role, text, plain in records)
+    # A list title can precede a rewind; only put the active task in the packet.
+    card['title'] = h.clip(excerpt.earlier or excerpt.request, 300) or 'Gemini session'
+    repeat = repeat_counts((uid, routines.identify(text) if plain else None)
+                           for uid, role, text, plain in records if role == 'user') if with_skills else Counter()
+    return card, excerpt, repeat
 
 
 def claude_files(session_id=None):
@@ -532,6 +576,8 @@ def prepare(agent, session_id, with_skills=False):
         return prepare_capture(session_id, with_skills)
     if agent == 'claude':
         card, excerpt, repeat = claude_context(session_id, with_skills)
+    elif agent == 'gemini':
+        card, excerpt, repeat = gemini_context(session_id, with_skills)
     elif agent == 'opencode' and opencode_v2.configured():
         card, excerpt, repeat = v2_opencode_context(session_id, with_skills)
     else:

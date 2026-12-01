@@ -38,6 +38,22 @@ python scripts/check_cross_agent.py C:\path\to\codex.exe C:\path\to\opencode.exe
 python scripts/check_claude_handoff.py C:\path\to\claude.exe C:\path\to\opencode.exe
 ```
 
+<a id="gemini-cli-handoff"></a>
+
+## Gemini CLI → OpenCode
+
+2026-11-30 在 Windows x64 上用官方 **Gemini CLI `0.71.1`**、**OpenCode `1.19.6`** 和本机 Ollama `qwen2.5:7b` 验证。Gemini CLI 对着隔离的回环测试服务发送合成请求，服务只回复 `PENDING`，因此任务事实不能从它的回答中取得。Gemini CLI 自己写出 JSONL 会话；megaworking 验证 `.project_root` 与会话的目录哈希匹配，再提取选中会话的短包。不会读取 Gemini 账号或发起 Gemini 云模型请求。
+
+真实 Gemini CLI 的第 2 次独立请求没有 Skill 草稿，第 3 次才出现，预览不写文件。然后在同一个源会话提出任务，再单独说 `Continue`。OpenCode 从同一目录开新会话，两项事实（重复 ID `G61`、禁止编辑）均恢复，项目文件未改动。短包 **680 UTF-8 字节**；接收端报告 327 个输入 token、3 个缓存读取 token、20 个输出 token。数字是单个合成任务的接收端观测，不是 Gemini 模型计费或实际项目准确率。
+
+仅支持可验证原目录的 Gemini CLI JSONL 主会话，不读旧 `.json`、子会话或 Antigravity 存储。预览最多读取尾部 1 MiB，不跨识别到的撤回边界；若 Gemini 会话加入了其他目录，交接仍从原项目目录启动。不覆盖 Gemini 的交互接收、云端登录或其他版本。
+
+复跑需要 Node.js 20+、官方 Gemini CLI 包中的 `bundle/gemini.js`、OpenCode V1 CLI 和本机 Ollama `qwen2.5:7b`：
+
+```powershell
+python scripts/check_gemini_handoff.py C:\path\to\bundle\gemini.js C:\path\to\opencode.exe
+```
+
 <a id="opencode-cli-round-trip"></a>
 
 ## OpenCode CLI 合成会话接手
