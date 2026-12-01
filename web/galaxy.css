@@ -15,6 +15,8 @@
 .map-mode[data-mode='local'] { color: var(--accent); border-color: #d6dff7; background: #f0f4ff; }
 .map-footer { border-top: 1px solid var(--edge); color: var(--dim); }
 .map-footer i { color: var(--signal); }
+.map-footer .map-download { flex: none; min-height: 30px; padding: 3px 8px; }
+.map-download svg { width: 15px; height: 15px; }
 #map-hint { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--accent); font-weight: 650; }
 .map-plot { position: relative; isolation: isolate; display: grid; grid-template-columns: minmax(0, 1fr) clamp(151px, 34%, 290px); overflow: hidden; background-color: var(--space); background-image: linear-gradient(#6f87b222 1px, transparent 1px), linear-gradient(90deg, #6f87b222 1px, transparent 1px), linear-gradient(#7d95c414 1px, transparent 1px), linear-gradient(90deg, #7d95c414 1px, transparent 1px); background-size: 96px 96px, 96px 96px, 24px 24px, 24px 24px; background-position: center; }
 .map-field { position: relative; container-type: inline-size; min-width: 0; }

@@ -69,7 +69,8 @@
     $('demo-install').href = 'https://github.com/wxy133/mega-working/blob/main/README.en.md#try-it';
     $('galaxy-map').setAttribute('aria-label', 'Coding agent map');
     for (const [id, text] of Object.entries({
-      'demo-install-label': 'Run locally', 'galaxy-heading': 'Agent Map', 'map-label': 'Handoff orbit',
+      'demo-install-label': 'Run locally', 'demo-download-label': 'Download for Windows',
+      'galaxy-heading': 'Agent Map', 'map-label': 'Handoff orbit',
       'drawer-privacy': 'Task state only', 'review-title': 'Review handoff', 'review-target-label': 'Target agent',
       'review-packet-label': 'Handoff packet', 'review-packet-summary': 'View packet text', 'review-skill-label': 'Skill draft',
       'review-context-label': 'Add handoff notes',
@@ -755,6 +756,10 @@
     $('galaxy-review').close();
     status(`${review.isDemo ? copy('演示完成', 'Demo complete') : paste ? '已复制，请在新会话粘贴' :
       launch ? '已请求启动' : '交接包已复制'} · ${nameOf(target)}`);
+    if (hostedDemo && review.isDemo) {
+      $('map-count-group').hidden = true;
+      $('demo-download').hidden = false;
+    }
     if (review.isDemo || launch) playDelivery(review, target);
   }
 
