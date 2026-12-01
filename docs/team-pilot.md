@@ -10,6 +10,8 @@ Use the [Windows portable app](../README.en.md#try-it) and two supported CLI age
 
 **Already on OpenCode V2?** With megaworking v0.3.6 or later, leave OpenCode's default local service running and select OpenCode in the map. You do not need to open a second service or enter a password. [Reproduce the maintainer's Windows check](acceptance.md#opencode-v2-managed); it is separate from this team pilot.
 
+**Only time for one handoff?** Run steps 1, 2 and 4. In the [pilot discussion](https://github.com/wxy133/mega-working/discussions/6), report the two CLI versions and whether a fresh target session opened in the original folder with the expected next step. If it failed, tell us the first step that failed. Skip the manual comparison and mark the result `single run`.
+
 1. In PowerShell, make an isolated sample folder:
 
    ```powershell
@@ -49,6 +51,8 @@ If something failed, note whether it was missing from the preview, failed to lau
 准备 [Windows 便携版](../README.md#quick-start)和已经可用的两个 CLI Agent，例如 Codex 和 OpenCode。试点和应用免费，Agent 的模型费用由服务商决定。[在线星图](https://wxy133.github.io/mega-working/?lang=zh)只能体验拖放，不能完成本机试点。
 
 **已用 OpenCode V2？** 使用 megaworking v0.3.6 或更新版本，保持 OpenCode 默认本机服务运行，直接点星图里的 OpenCode，不用另开服务或输入密码。[维护者的 Windows 复跑方法](acceptance.md#opencode-v2-managed)是独立的合成验收，不计作团队实测。
+
+**只有时间试一次？** 做第 1、2、4 步即可。到[试点讨论](https://github.com/wxy133/mega-working/discussions/6)留下两个 CLI 的版本、新会话是否在原目录打开、是否拿到了预期的下一步。失败时只说最先卡在哪一步。不必做手动组，标记「单次试用」。
 
 1. 在 PowerShell 执行上面英文部分第一步的命令，创建临时目录和一份 `sample.csv`。不需要 Git 或真实项目。
 2. 从该目录打开来源 Agent，新开会话后依次发下面两条消息，每条都等它回复：

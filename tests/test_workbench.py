@@ -79,6 +79,31 @@ class WorkbenchTests(unittest.TestCase):
             self.assertEqual(response.status, 200)
             self.assertEqual(json.loads(response.read()), {"codex": True, "opencode": False, "trae": False})
 
+    def test_home_accepts_language_queries_without_changing_host_validation(self):
+        client = HTTPConnection("127.0.0.1", self.server.server_port, timeout=12)
+        self.addCleanup(client.close)
+        for path, host, expected in [("/?lang=en", None, 200), ("/?lang=zh", None, 200),
+                                     ("/?lang=en", "example.invalid", 403), ("/missing?lang=en", None, 404)]:
+            with self.subTest(path=path, host=host):
+                client.request("GET", path, headers={"Host": host} if host else {})
+                response = client.getresponse()
+                body = response.read()
+                self.assertEqual(response.status, expected)
+                if expected == 200:
+                    self.assertIn(b'id="galaxy-review"', body)
+
+    def test_invalid_notes_return_bilingual_error_without_preview_or_launch(self):
+        notes = {"notes": {"evidence": "one line\nanother line"}}
+        with patch("agent_sessions.prepare") as prepare, patch("workbench.launch_session") as launch:
+            for action in ("session-preview", "session-launch", "session-save-skill"):
+                with self.subTest(action=action):
+                    status, error = self.post(action, notes)
+                    self.assertEqual(status, 400)
+                    self.assertEqual(error["error"], "「核对线索」需为一行纯文本。")
+                    self.assertEqual(error["errorEn"], "Evidence to check: use one line of plain text.")
+            prepare.assert_not_called()
+            launch.assert_not_called()
+
     def test_boot_derives_status_and_readiness_from_one_scan(self):
         client = HTTPConnection("127.0.0.1", self.server.server_port, timeout=12)
         self.addCleanup(client.close)

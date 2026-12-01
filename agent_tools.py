@@ -110,14 +110,17 @@ def supports_launch(target):
 
 def launch_args(target, packet):
     if not supports_launch(target):
-        raise h.HandoffError('请选择支持自动启动的目标。')
+        raise h.HandoffError('请选择支持自动启动的目标。', 'Choose a target that supports auto-launch.')
     detected, command = probe(target)
     state = launcher_state(target, detected, command)
     if state != 'ready':
-        reasons = {'not-found': '未找到目标 CLI，请重新检测或复制交接包。',
-                   'manual-platform': '此系统请复制交接包，在目标工具的新会话中提交。',
-                   'unsupported-launcher': '启动入口暂不兼容，请手动打开目标工具并粘贴交接包。'}
-        raise h.HandoffError(reasons[state])
+        reasons = {'not-found': ('未找到目标 CLI，请重新检测或复制交接包。',
+                                 'Target CLI not found. Rescan or copy the packet.'),
+                   'manual-platform': ('此系统请复制交接包，在目标工具的新会话中提交。',
+                                       'Auto-launch is unavailable on this system. Copy the packet into a fresh session.'),
+                   'unsupported-launcher': ('启动入口暂不兼容，请手动打开目标工具并粘贴交接包。',
+                                            'Unsupported launcher. Open the target manually and paste the packet.')}
+        raise h.HandoffError(*reasons[state])
     tool = TOOLS[target]
     return command if tool.paste else [*command, *tool.flags, packet]
 

@@ -117,7 +117,8 @@ def launcher(probed):
 def launch_args(probed, packet, *, client=None):
     command = launcher(probed)
     if not command:
-        raise h.HandoffError(f'未找到 OpenCode V2 CLI。请复制交接包，或设置 {EXECUTABLE_ENV} 后重新检测。')
+        raise h.HandoffError(f'未找到 OpenCode V2 CLI。请复制交接包，或设置 {EXECUTABLE_ENV} 后重新检测。',
+                             f'OpenCode V2 CLI not found. Copy the packet, or set {EXECUTABLE_ENV} and rescan.')
     if client is None:
         client = connect()
     env = {key: value for key, value in os.environ.items()

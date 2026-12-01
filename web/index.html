@@ -27,8 +27,8 @@
       <header class="galaxy-heading">
         <h1 id="galaxy-heading">Agent 星图</h1>
         <div class="galaxy-tools" id="galaxy-tools">
-          <div class="galaxy-mode" role="group" aria-label="数据来源"><button type="button" id="galaxy-local" aria-pressed="true">本机</button><button type="button" id="galaxy-demo" aria-pressed="false">演示</button></div>
-          <button type="button" id="galaxy-catalog" class="button neutral"><svg aria-hidden="true"><use href="./icons.svg#orbit"/></svg>工具目录</button>
+          <div class="galaxy-mode" id="galaxy-mode" role="group" aria-label="数据来源"><button type="button" id="galaxy-local" aria-pressed="true">本机</button><button type="button" id="galaxy-demo" aria-pressed="false">演示</button></div>
+          <button type="button" id="galaxy-catalog" class="button neutral"><svg aria-hidden="true"><use href="./icons.svg#orbit"/></svg><span id="galaxy-catalog-label">工具目录</span></button>
           <button type="button" id="galaxy-refresh" class="button neutral" aria-label="重新检测工具" title="重新检测工具" hidden><svg><use href="./icons.svg#refresh-cw"/></svg></button>
         </div>
       </header>
@@ -82,7 +82,7 @@
       </details>
       <div class="review-block"><header><h3><svg><use href="./icons.svg#sparkles"/></svg><span id="review-skill-label">Skill 草稿</span></h3><span id="review-evidence"></span></header><p id="review-skill-state" aria-live="polite"></p><div id="review-skill-list"></div></div>
     </div>
-    <footer class="review-actions"><p id="review-note" aria-live="polite"></p><div><a id="review-docs" class="button neutral" target="_blank" rel="noopener noreferrer" hidden>官方安装<svg aria-hidden="true"><use href="./icons.svg#arrow-right"/></svg></a><button type="button" class="button neutral" id="review-refresh" title="重新检测工具" aria-label="重新检测工具" hidden><svg><use href="./icons.svg#refresh-cw"/></svg></button><a id="review-web" class="button neutral" target="_blank" rel="noopener noreferrer" hidden>打开网页<svg aria-hidden="true"><use href="./icons.svg#arrow-right"/></svg></a><button type="button" id="review-update" class="button neutral" hidden><svg aria-hidden="true"><use href="./icons.svg#refresh-cw"/></svg><span id="review-update-label">重新整理</span></button><button type="button" class="button neutral" id="review-copy" hidden>复制交接包</button><button type="button" class="button primary" id="review-commit"></button></div></footer>
+    <footer class="review-actions"><p id="review-note" aria-live="polite"></p><div><a id="review-docs" class="button neutral" target="_blank" rel="noopener noreferrer" hidden><span id="review-docs-label">官方安装</span><svg aria-hidden="true"><use href="./icons.svg#arrow-right"/></svg></a><button type="button" class="button neutral" id="review-refresh" title="重新检测工具" aria-label="重新检测工具" hidden><svg><use href="./icons.svg#refresh-cw"/></svg></button><a id="review-web" class="button neutral" target="_blank" rel="noopener noreferrer" hidden><span id="review-web-label">打开网页</span><svg aria-hidden="true"><use href="./icons.svg#arrow-right"/></svg></a><button type="button" id="review-update" class="button neutral" hidden><svg aria-hidden="true"><use href="./icons.svg#refresh-cw"/></svg><span id="review-update-label">重新整理</span></button><button type="button" class="button neutral" id="review-copy" hidden>复制交接包</button><button type="button" class="button primary" id="review-commit"></button></div></footer>
   </dialog>
   <dialog id="agent-catalog" aria-labelledby="catalog-title">
     <header class="review-head"><div><p class="eyebrow" id="catalog-count" aria-live="polite"></p><h2 id="catalog-title">工具目录</h2></div><div class="catalog-actions"><button type="button" id="catalog-refresh" class="button neutral" title="重新检测工具" aria-label="重新检测工具"><svg><use href="./icons.svg#refresh-cw"/></svg></button><button type="button" id="catalog-close" class="button text-button" title="关闭工具目录" aria-label="关闭工具目录"><svg><use href="./icons.svg#x"/></svg></button></div></header>

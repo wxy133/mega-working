@@ -63,7 +63,8 @@ def skill_content(key):
 def inside(root, *parts):
     path = root.joinpath(*parts)
     if path.resolve() != path or not path.is_relative_to(root):
-        raise h.HandoffError("配置路径含符号链接，未写入项目。")
+        raise h.HandoffError("配置路径含符号链接，未写入项目。",
+                             "The configuration path contains a symbolic link. Nothing was written to the project.")
     return path
 
 
@@ -179,7 +180,8 @@ def save_draft(root, key):
     except FileExistsError:
         return "existing"
     except (OSError, RuntimeError) as exc:
-        raise h.HandoffError("无法在原项目保存 Skill。交接仍可继续。") from exc
+        raise h.HandoffError("无法在原项目保存 Skill。交接仍可继续。",
+                             "Could not save the Skill in the original project. You can still hand off the session.") from exc
     return "saved"
 
 

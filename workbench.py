@@ -83,11 +83,13 @@ def launch(root, state, target):
 
 def launch_session(preview, target):
     if os.name != "nt":
-        raise h.HandoffError("此系统请复制交接包，在目标工具的新会话中提交。")
+        raise h.HandoffError("此系统请复制交接包，在目标工具的新会话中提交。",
+                             "Auto-launch is unavailable on this system. Copy the packet into a fresh session.")
     options = {}
     client = opencode_v2.active_client() if target == 'opencode' else None
     if target == 'opencode' and (source := preview.get('sourceService')) and (not client or source != client.identity):
-        raise h.HandoffError('OpenCode 本机服务已更换，请重新读取会话或复制交接包。')
+        raise h.HandoffError('OpenCode 本机服务已更换，请重新读取会话或复制交接包。',
+                             'The local OpenCode service changed. Reload the sessions or copy the packet.')
     if client:
         args, options['env'] = opencode_v2.launch_args(agent_tools.probe('opencode')[1], preview['packet'], client=client)
     else:
@@ -96,13 +98,15 @@ def launch_session(preview, target):
         process = subprocess.Popen(args, cwd=preview["directory"], creationflags=subprocess.CREATE_NEW_CONSOLE,
                                    shell=False, **options)
     except OSError:
-        raise h.HandoffError("无法启动目标工具。请重新检测，或复制交接包后手动打开。") from None
+        raise h.HandoffError("无法启动目标工具。请重新检测，或复制交接包后手动打开。",
+                             "Could not start the target. Rescan, or copy the packet and open it manually.") from None
     try:
         code = process.wait(timeout=0.35)
     except subprocess.TimeoutExpired:
         return
     if code:
-        raise h.HandoffError(f"目标工具启动后退出（退出码 {code}）。请检查目标工具，或复制交接包。")
+        raise h.HandoffError(f"目标工具启动后退出（退出码 {code}）。请检查目标工具，或复制交接包。",
+                             f"The target exited with code {code}. Check the target tool or copy the packet.")
 
 
 def mutate(action, data):
@@ -116,15 +120,17 @@ def mutate(action, data):
             preview.pop('sourceService', None)
             return preview
         if preview["stamp"] != data.get("stamp"):
-            raise h.HandoffError("会话、交接补充或工作区状态已更新，请更新交接包后重试。")
+            raise h.HandoffError("会话、交接补充或工作区状态已更新，请更新交接包后重试。",
+                                 "The session, notes, or workspace changed. Refresh the packet and try again.")
         if action == "session-save-skill":
             key = data.get("key")
             skill = next((item for item in preview["skills"]["items"] if item["key"] == key), None)
             if not skill or skill["state"] == "blocked":
-                raise h.HandoffError("此 Skill 草稿不可保存。交接仍可继续。")
+                raise h.HandoffError("此 Skill 草稿不可保存。交接仍可继续。",
+                                     "This Skill draft cannot be saved. You can still hand off the session.")
             return {"state": routines.save_draft(Path(preview["skills"]["directory"]), key)}
         if not agent_tools.supports_launch(data.get("target")):
-            raise h.HandoffError("请选择支持自动启动的目标。")
+            raise h.HandoffError("请选择支持自动启动的目标。", "Choose a target that supports auto-launch.")
         launch_session(preview, data["target"])
         return {"launched": True}
     directory = data.get("root")
@@ -186,8 +192,9 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self.valid_host():
             return self.send_json({"error": "Invalid host"}, 403)
-        if self.path in STATIC:
-            path, mime = STATIC[self.path]
+        route = "/" if self.path.startswith("/?") else self.path
+        if route in STATIC:
+            path, mime = STATIC[route]
             return self.send_body(200, mime, path.read_bytes())
         if self.path == "/api/boot":
             probes = {key: agent_tools.probe(key) for key, tool in agent_tools.TOOLS.items() if tool.command}
@@ -224,15 +231,20 @@ class Handler(BaseHTTPRequestHandler):
         try:
             length = int(self.headers.get("Content-Length", 0))
             if not 0 < length <= h.INPUT_LIMIT or self.headers.get_content_type() != "application/json":
-                return self.send_json({"error": "请求格式不正确，或超过大小限制。"}, 400)
+                return self.send_json({"error": "请求格式不正确，或超过大小限制。",
+                                       "errorEn": "Invalid request format or request too large."}, 400)
             data = json.loads(self.rfile.read(length))
             if not isinstance(data, dict):
                 raise ValueError
             self.send_json(mutate(action, data))
         except (ValueError, UnicodeError):
-            self.send_json({"error": "请求格式不正确。"}, 400)
+            self.send_json({"error": "请求格式不正确。", "errorEn": "Invalid request format."}, 400)
         except (h.HandoffError, OSError, sqlite3.Error) as exc:
-            self.send_json({"error": str(exc)}, 409 if "revision" in str(exc) else 400)
+            message = str(exc)
+            payload = {"error": message}
+            if isinstance(exc, h.HandoffError) and exc.english:
+                payload["errorEn"] = exc.english
+            self.send_json(payload, 409 if "revision" in message else 400)
 
     def setup(self):
         self.request.settimeout(15)

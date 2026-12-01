@@ -61,7 +61,8 @@ def choose_excerpt(messages, scoped=False):
     for role, text in messages:
         if role == 'wrong-directory':
             if not request:
-                raise h.HandoffError('Claude Code 会话的工作目录不一致，未生成交接包。')
+                raise h.HandoffError('Claude Code 会话的工作目录不一致，未生成交接包。',
+                                     'The Claude Code session has conflicting working directories. No packet was created.')
             break
         if role == 'scope':
             if not text:
@@ -190,7 +191,7 @@ def list_sessions(agent):
     if isinstance(agent, str) and agent in agent_tools.TOOLS and agent not in ADAPTERS:
         return {'supported': False, 'sessions': []}
     if agent not in ADAPTERS:
-        raise h.HandoffError('请选择支持的 Agent。')
+        raise h.HandoffError('请选择支持的 Agent。', 'Choose a supported agent.')
     if agent == 'claude':
         cards = []
         seen = set()
@@ -232,7 +233,7 @@ def list_sessions(agent):
                     break
             return {'supported': True, 'sessions': cards}
     except sqlite3.Error as exc:
-        raise h.HandoffError('本机的会话存储暂时无法读取。') from exc
+        raise h.HandoffError('本机的会话存储暂时无法读取。', 'The local session store is temporarily unreadable.') from exc
 
 
 def entries(lines):
@@ -266,15 +267,16 @@ def gemini_card(updated, path, directory):
 
 def gemini_context(session_id, with_skills):
     if not gemini_sessions.SESSION_ID.fullmatch(session_id):
-        raise h.HandoffError('请选择有效的 Gemini CLI 会话。')
+        raise h.HandoffError('请选择有效的 Gemini CLI 会话。', 'Choose a valid Gemini CLI session.')
     selected = None
     for updated, path, directory in gemini_sessions.candidates(session_id):
         if (card := gemini_card(updated, path, directory)) and card['id'] == session_id:
             if selected:
-                raise h.HandoffError('找不到唯一的 Gemini CLI 会话。')
+                raise h.HandoffError('找不到唯一的 Gemini CLI 会话。', 'Could not uniquely identify the Gemini CLI session.')
             selected = card, path
     if not selected:
-        raise h.HandoffError('无法确认 Gemini CLI 会话或它的原工作目录。')
+        raise h.HandoffError('无法确认 Gemini CLI 会话或它的原工作目录。',
+                             'Could not verify the Gemini CLI session or its original folder.')
     card, path = selected
     records = list(gemini_sessions.messages(recent_lines(path)))
     excerpt = choose_excerpt((user_role(text) if role == 'user' and plain else role,
@@ -349,15 +351,16 @@ def claude_card(path, updated):
 
 def claude_context(session_id, with_skills=False):
     if not CLAUDE_ID.fullmatch(session_id):
-        raise h.HandoffError('请选择可交接的 Claude Code 会话。')
+        raise h.HandoffError('请选择可交接的 Claude Code 会话。', 'Choose a supported Claude Code session.')
     candidates = claude_files(session_id)
     match = next(candidates, None)
     if match is None or next(candidates, None) is not None:
-        raise h.HandoffError('找不到唯一的 Claude Code 会话。')
+        raise h.HandoffError('找不到唯一的 Claude Code 会话。', 'Could not uniquely identify the Claude Code session.')
     updated, path = match
     card = claude_card(path, updated)
     if not card:
-        raise h.HandoffError('无法确认 Claude Code 会话的原工作目录。')
+        raise h.HandoffError('无法确认 Claude Code 会话的原工作目录。',
+                             'Could not verify the original folder of the Claude Code session.')
     lines = recent_lines(path)
     repeat = Counter()
     directory = Path(card['directory'])
@@ -533,7 +536,7 @@ def v2_opencode_context(client, session_id, with_skills):
     row = opencode_v2.row(client.session(session_id))
     card = session_card('opencode', row) if row and row['id'] == session_id else None
     if not card:
-        raise h.HandoffError('会话或原工作目录已不可用。')
+        raise h.HandoffError('会话或原工作目录已不可用。', 'The session or its original folder is no longer available.')
     messages = []
     seen = set()
     for message in client.messages(session_id):
@@ -570,19 +573,21 @@ def git_details(directory):
 
 
 def normalize_handoff_notes(value):
-    labels = {'decisions': '已定决策', 'evidence': '核对线索'}
+    labels = {'decisions': ('已定决策', 'Agreed decisions'), 'evidence': ('核对线索', 'Evidence to check')}
     if not isinstance(value, dict) or value.keys() - labels.keys():
-        raise h.HandoffError('交接补充格式不正确。')
+        raise h.HandoffError('交接补充格式不正确。', 'Invalid handoff notes.')
     notes = {}
-    for key, label in labels.items():
+    for key, (label, english) in labels.items():
         text = value.get(key, '')
         if not isinstance(text, str) or NOTE_CONTROL.search(text):
-            raise h.HandoffError(f'「{label}」需为一行纯文本。')
+            raise h.HandoffError(f'「{label}」需为一行纯文本。', f'{english}: use one line of plain text.')
         text = text.strip()
         if h.byte_count(text) > HANDOFF_NOTE_LIMIT:
-            raise h.HandoffError(f'「{label}」超过 {HANDOFF_NOTE_LIMIT} 字节，请缩短后再试。')
+            raise h.HandoffError(f'「{label}」超过 {HANDOFF_NOTE_LIMIT} 字节，请缩短后再试。',
+                                 f'{english}: shorten to {HANDOFF_NOTE_LIMIT} bytes or fewer and retry.')
         if SECRET.search(text) or re.search(r'-----BEGIN [^-]*PRIVATE KEY-----', text, re.I):
-            raise h.HandoffError(f'「{label}」疑似含凭据，请移除后再试。')
+            raise h.HandoffError(f'「{label}」疑似含凭据，请移除后再试。',
+                                 f'{english}: remove anything that looks like a credential and retry.')
         if text:
             notes[key] = text
     return notes
@@ -590,7 +595,7 @@ def normalize_handoff_notes(value):
 
 def prepare(agent, session_id, with_skills=False, *, handoff_notes=None):
     if agent not in SOURCES or not isinstance(session_id, str) or not 1 <= len(session_id) <= 128:
-        raise h.HandoffError('请选择可交接的本机会话。')
+        raise h.HandoffError('请选择可交接的本机会话。', 'Choose a supported local session.')
     if agent == 'trae':
         return prepare_capture(session_id, with_skills, handoff_notes=handoff_notes)
     client = None
@@ -609,7 +614,7 @@ def prepare(agent, session_id, with_skills=False, *, handoff_notes=None):
     else:
         card, excerpt, repeat = sqlite_context(agent, session_id, with_skills)
     if not excerpt.request and not excerpt.report:
-        raise h.HandoffError('未找到可用的近期任务线索。')
+        raise h.HandoffError('未找到可用的近期任务线索。', 'No usable recent task details were found.')
     root, git, pins = git_details(Path(card['directory']))
     preview = preview_packet(agent, card, excerpt.request, excerpt.report, git, pins,
                              earlier=excerpt.earlier, follow_up=excerpt.follow_up, handoff_notes=handoff_notes)
@@ -655,7 +660,8 @@ def capture_trae(directory, update):
 def prepare_capture(session_id, with_skills, *, handoff_notes=None):
     selected = captures.selected(session_id) if re.fullmatch(r'[0-9a-f]{64}', session_id) else None
     if selected is None or not (card := captured_card(selected[0])):
-        raise h.HandoffError('Trae 检查点或原工作目录已不可用。')
+        raise h.HandoffError('Trae 检查点或原工作目录已不可用。',
+                             'The Trae checkpoint or its original folder is no longer available.')
     task = normalize_capture(selected[1])
     _, git, pins = git_details(Path(card['directory']))
     preview = preview_packet('trae', card, task['next'], '', git, pins, task, handoff_notes=handoff_notes)
@@ -667,19 +673,19 @@ def prepare_capture(session_id, with_skills, *, handoff_notes=None):
 def sqlite_context(agent, session_id, with_skills=False):
     path = database(agent)
     if not path or not path.is_file():
-        raise h.HandoffError('找不到本机会话存储。')
+        raise h.HandoffError('找不到本机会话存储。', 'The local session store was not found.')
     try:
         with closing(connection(path)) as db:
             db.execute('BEGIN')
             rows = session_rows(db, agent, session_id)
             card = session_card(agent, rows[0]) if rows else None
             if not card:
-                raise h.HandoffError('会话或原工作目录已不可用。')
+                raise h.HandoffError('会话或原工作目录已不可用。', 'The session or its original folder is no longer available.')
             repeat = Counter()
             if agent == 'codex':
                 rollout = rollout_path(rows[0]['rollout_path'])
                 if rollout is None:
-                    raise h.HandoffError('会话记录已不可用。')
+                    raise h.HandoffError('会话记录已不可用。', 'The session record is no longer available.')
                 lines = recent_lines(rollout)
                 if with_skills:
                     lines = list(lines)
@@ -690,7 +696,7 @@ def sqlite_context(agent, session_id, with_skills=False):
                 if with_skills:
                     repeat = opencode_repeats(db, session_id)
     except sqlite3.Error as exc:
-        raise h.HandoffError('本机会话存储暂时无法读取。') from exc
+        raise h.HandoffError('本机会话存储暂时无法读取。', 'The local session store is temporarily unreadable.') from exc
     return card, excerpt, repeat
 
 
@@ -718,8 +724,9 @@ def preview_packet(agent, card, request, report, git, pins, task=None, *, earlie
         packet = instruction + h.compact(notes) + '\n'
     if h.byte_count(packet) > h.PROMPT_LIMIT:
         if handoff_notes:
-            raise h.HandoffError('交接包超过大小限制，请缩短或清空交接补充。')
-        raise h.HandoffError('交接包超过大小限制。')
+            raise h.HandoffError('交接包超过大小限制，请缩短或清空交接补充。',
+                                 'The packet is too large. Shorten or clear the handoff notes.')
+        raise h.HandoffError('交接包超过大小限制。', 'The packet is too large.')
     return {'directory': card['directory'], 'goal': card['title'], 'request': request, 'report': report,
             'earlierRequest': earlier, 'followUp': follow_up,
             'bytes': h.byte_count(packet), 'packet': packet,

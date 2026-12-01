@@ -23,7 +23,7 @@ async function api(action, data) {
   const options = data ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) } : {};
   const response = await fetch(`/api/${action}`, options);
   const result = await response.json();
-  if (!response.ok) throw new Error(result.error);
+  if (!response.ok) throw new Error(document.documentElement.lang === 'en' && result.errorEn || result.error);
   return result;
 }
 

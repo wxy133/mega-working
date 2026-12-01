@@ -14,7 +14,7 @@ import sys
 import tempfile
 
 
-VERSION = "0.3.6"
+VERSION = "0.3.7"
 TARGETS = ("codex", "opencode")
 SOURCES = (*TARGETS, "trae", "manual")
 PROMPT_LIMIT = 6000
@@ -27,7 +27,9 @@ APP = Path(__file__).resolve()
 
 
 class HandoffError(Exception):
-    pass
+    def __init__(self, message, english=None):
+        super().__init__(message)
+        self.english = english
 
 
 def compact(value):

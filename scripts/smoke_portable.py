@@ -65,6 +65,8 @@ def smoke(archive):
                     return response.read()
 
             check(b'id="galaxy-map"' in request(''), 'Missing map HTML.')
+            for lang in ('en', 'zh'):
+                check(b'id="galaxy-map"' in request(f'?lang={lang}'), f'Missing {lang} map HTML.')
             for asset in ('app.css', 'galaxy.css', 'app.js', 'galaxy.js', 'icons.svg', 'icon.svg',
                           'agent-codex.png', 'agent-trae.png'):
                 check(bool(request(asset)), f'Missing packaged asset: {asset}')

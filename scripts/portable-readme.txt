@@ -4,6 +4,8 @@ megaworking | Windows x64 portable
 2. Double-click megaworking.cmd. The map opens in your browser. Keep the terminal open.
 3. Close the terminal or press Ctrl+C to stop megaworking.
 
+The map follows your browser language (English or Chinese). Switch at the top right.
+
 The app needs no separate Python or Git install for the map and non-Git handoffs.
 To launch an agent, install and sign into that agent separately. Git metadata is
 included when Git is available. The Git checkpoint CLI still requires Git.
