@@ -152,7 +152,7 @@ python -m unittest discover -s tests -v
 
 在两个 OpenCode 接收端实验中，短包输入 **1,148 tokens**，添加合成干扰历史的对照输入 **2,326 tokens**；两组都命中 **12/12 项预设事实**，选对 **2/2 个首步**。这是小样本对照，不是所有工具的节省比例或接手准确率。详见 [验收说明](docs/acceptance.md)。
 
-欢迎提交工具适配器、Windows 兼容性修复和可重复的交接样例。按 [贡献指南](CONTRIBUTING.md) Fork 后提交 PR，或者从 [适合第一次贡献的 Issue](https://github.com/wxy133/mega-working/labels/good%20first%20issue) 开始。反馈时请用合成数据，不要提交真实对话。
+如果新会话丢了任务、约束或验证状态，可以用 [交接内容反馈表](https://github.com/wxy133/mega-working/issues/new?template=handoff-quality.yml) 区分是预览少提取了一条，还是接手方没遵守。欢迎按 [贡献指南](CONTRIBUTING.md) 提交适配器、兼容性修复和可复跑示例。反馈时请用合成数据，不要提交真实对话。
 
 项目说明的组织方式和「交接而非搬运历史」思路参考了 [OceanBase PowerContext](https://github.com/oceanbase/powercontext)。Handoff 是独立实现，不依赖 PowerContext，也不是其 fork。
 

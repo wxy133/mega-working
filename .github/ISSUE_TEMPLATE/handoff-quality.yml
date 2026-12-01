@@ -1,0 +1,30 @@
+name: "Handoff quality / 交接内容遗漏"
+description: "Report a decision, constraint, or verification detail lost in a handoff."
+body:
+  - type: markdown
+    attributes:
+      value: "Use a synthetic task. Do not paste actual chats, paths, credentials, or private code. / 请用合成任务，不要贴真实对话、路径、凭据或私有代码。"
+  - type: input
+    id: route
+    attributes:
+      label: "Handoff route and versions / 交接方向与版本"
+      placeholder: "Windows 11, megaworking x.y.z, Claude Code x.y.z to Codex x.y.z"
+    validations:
+      required: true
+  - type: textarea
+    id: expected-and-actual
+    attributes:
+      label: "What got lost? / 丢了什么？"
+      description: "Give the shortest synthetic sequence, the one fact you expected to survive, and what happened instead. / 写下最短合成步骤、应保留的一项事实，以及实际结果。"
+      placeholder: "I said not to edit files, then asked the agent to continue. The new agent proposed editing the file."
+    validations:
+      required: true
+  - type: dropdown
+    id: loss-stage
+    attributes:
+      label: "Where did it get lost? / 哪一步丢的？"
+      options:
+        - "Missing in the preview / 预览里就没有"
+        - "In the preview, missing after handoff / 预览有，交接后没有"
+        - "The receiving agent saw it but ignored it / 接手方看到了但没遵守"
+        - "I did not check / 未确认"
