@@ -189,6 +189,27 @@ class OpenCodeV2Tests(unittest.TestCase):
             sessions.list_sessions('opencode')
         self.assertFalse(any(path == '/redirect' for path, _ in self.requests))
 
+    def test_long_text_request_keeps_final_constraint_under_the_same_budget(self):
+        raw = ('Inspect receipt R32 in receipts.csv. ' + 'background ' * 240
+               + 'token=fixture-secret Do not re-submit the receipt.')
+        self.payloads[MESSAGES + '40']['data'] = [{'id': 'u1', 'type': 'user', 'text': raw}]
+        preview = workbench.mutate('session-preview', {'agent': 'opencode', 'id': SESSION})
+        excerpt = json.loads(preview['packet'].splitlines()[-1])['recent_user_request']
+        self.assertTrue(excerpt.startswith('Inspect receipt R32 in receipts.csv.'))
+        self.assertTrue(excerpt.endswith('[redacted] Do not re-submit the receipt.'))
+        self.assertEqual(excerpt.count('[middle omitted]'), 1)
+        self.assertLessEqual(h.byte_count(excerpt), 950)
+        self.assertLessEqual(preview['bytes'], h.PROMPT_LIMIT)
+
+    def test_tail_is_not_recovered_from_a_truncated_or_attached_request(self):
+        for raw, extra in (('x' * 20_001 + ' TAIL', {}),
+                           ('x' * 1100 + ' TAIL', {'files': [{'id': 'attachment'}]})):
+            with self.subTest(extra=extra):
+                self.payloads[MESSAGES + '40']['data'] = [{'id': 'u1', 'type': 'user', 'text': raw, **extra}]
+                preview = sessions.prepare('opencode', SESSION)
+                self.assertNotIn('TAIL', preview['request'])
+                self.assertTrue(preview['request'].endswith('...'))
+
     def test_rejects_nonlocal_configuration_bad_ids_and_incompatible_server(self):
         for url in ('http://localhost:4096', 'http://10.0.0.1:4096', 'http://127.0.0.1:70000',
                     'http://127.0.0.1:4096/?query', 'http://user@127.0.0.1:4096', 'http://127.0.0.1:4096/api'):

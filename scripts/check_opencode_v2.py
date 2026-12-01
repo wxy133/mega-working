@@ -10,6 +10,7 @@ from pathlib import Path
 import re
 import secrets
 import socket
+import sqlite3
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
@@ -173,7 +174,14 @@ def codex_handoff(source, project, preview):
         for _ in range(80):
             if not console.isalive():
                 raise RuntimeError('Codex exited before verifying the handoff: ' + diagnostics(output))
-            cards = workbench.mutate('sessions', {'agent': 'codex'})['sessions']
+            try:
+                cards = workbench.mutate('sessions', {'agent': 'codex'})['sessions']
+            except h.HandoffError as exc:
+                if not isinstance(exc.__cause__, sqlite3.OperationalError) or str(exc.__cause__) != 'no such table: threads':
+                    raise
+                # The isolated store file can appear before Codex commits its schema.
+                time.sleep(.5)
+                continue
             for card in cards:
                 with closing(agent_sessions.connection(agent_sessions.database('codex'))) as db:
                     row = agent_sessions.session_rows(db, 'codex', card['id'])[0]
@@ -188,7 +196,7 @@ def codex_handoff(source, project, preview):
         raise RuntimeError('Codex did not complete the interactive fixture: ' + diagnostics(output))
 
 
-def run(exe, interactive=False, managed=False, codex=False):
+def run(exe, interactive=False, managed=False, codex=False, long_request=False):
     codex_root = TemporaryDirectory(prefix='.megaworking-codex-check-', dir=Path.home()) if codex else nullcontext()
     with codex_root as codex_dir, TemporaryDirectory(prefix='mw opencode v2 ') as name:
         root = Path(name).resolve()
@@ -259,8 +267,10 @@ def run(exe, interactive=False, managed=False, codex=False):
                     session(exe, project, fixture_env, url, 'Run tests', *source_opts, '--session', source)
                     result = workbench.mutate('session-preview', data)['skills']
                     check(result['best'] == count and bool(result['items']) == (count == 3), 'Unexpected Skill threshold.')
-                session(exe, project, fixture_env, url, 'Inspect duplicate ID A17 next. Do not edit files.', *source_opts,
-                        '--session', source)
+                task = 'Inspect duplicate ID A17 next.'
+                if long_request:
+                    task += ' Background only.' * 90
+                session(exe, project, fixture_env, url, task + ' Do not edit files.', *source_opts, '--session', source)
                 session(exe, project, fixture_env, url, 'Continue', *source_opts, '--session', source)
                 cards = workbench.mutate('sessions', {'agent': 'opencode'})['sessions']
                 check(len(cards) == 1 and cards[0]['id'] == source, 'Synthetic source is not the only listed session.')
@@ -268,6 +278,9 @@ def run(exe, interactive=False, managed=False, codex=False):
                 packet = preview['packet']
                 check(preview['directory'] == str(project) and cards[0]['directory'] == str(project), 'Original folder was lost.')
                 check(preview['followUp'] and 'A17' in preview['earlierRequest'], 'The prior task was not recovered.')
+                if long_request:
+                    check('[middle omitted]' in preview['earlierRequest'] and
+                          preview['earlierRequest'].endswith('Do not edit files.'), 'The last constraint was dropped.')
                 check('Run tests' not in packet and password not in packet and preview['bytes'] <= h.PROMPT_LIMIT,
                       'History, password or excessive text in handoff.')
                 check(not (project / '.agents').exists(), 'Preview wrote a Skill before confirmation.')
@@ -292,6 +305,7 @@ def run(exe, interactive=False, managed=False, codex=False):
                 check(not any(project.iterdir()), 'A file was written in the sample project.')
                 print(json.dumps({'openCode': version, 'model': MODEL, 'newSession': True, 'sameFolder': True,
                                   'managed': managed, 'interactive': interactive or codex,
+                                  **({'longRequestTailRetained': True} if long_request else {}),
                                   'packetBytes': preview['bytes'], **target_info}))
         finally:
             if managed:
@@ -309,7 +323,8 @@ if __name__ == '__main__':
     mode.add_argument('--interactive', action='store_true', help='Verify the Windows TUI using optional pywinpty.')
     mode.add_argument('--codex', action='store_true', help='Verify prompt delivery to the installed Codex Windows TUI.')
     parser.add_argument('--managed', action='store_true', help='Verify automatic discovery of an isolated managed service.')
+    parser.add_argument('--long-request', action='store_true', help='Check a constraint at the end of a long request.')
     args = parser.parse_args()
     if (args.interactive or args.codex) and os.name != 'nt':
         parser.error('--interactive and --codex require Windows and pywinpty')
-    run(args.opencode.resolve(strict=True), args.interactive, args.managed, args.codex)
+    run(args.opencode.resolve(strict=True), args.interactive, args.managed, args.codex, args.long_request)

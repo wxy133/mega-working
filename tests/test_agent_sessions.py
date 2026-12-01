@@ -202,6 +202,34 @@ class AgentSessionTests(unittest.TestCase):
                 self.assertEqual(preview['earlierRequest'], expected)
                 self.assertNotIn('fixture-secret', preview['packet'])
 
+    def test_codex_long_request_keeps_goal_and_final_constraint_in_the_packet(self):
+        path = self.codex_store()
+        task = ('Check whether invoice P47 is duplicated. ' + '\u6570\u636e ' * 1800
+                + 'API_KEY=fixture-secret Do not edit any files.')
+
+        def scope(turn_id):
+            return {'type': 'turn_context', 'payload': {'turn_id': turn_id, 'cwd': str(self.project)}}
+
+        for representation in (
+                {'type': 'event_msg', 'payload': {'type': 'user_message', 'message': task}},
+                {'type': 'response_item', 'payload': {'type': 'message', 'role': 'user',
+                  'content': [{'type': 'input_text', 'text': task}]}}):
+            for follow_up in (False, True):
+                with self.subTest(kind=representation['type'], follow_up=follow_up):
+                    records = [scope('previous'), representation]
+                    if follow_up:
+                        records += [scope('latest'), {'type': 'event_msg',
+                                    'payload': {'type': 'user_message', 'message': 'Continue'}}]
+                    path.write_text('\n'.join(map(json.dumps, records)), encoding='utf-8')
+                    preview = sessions.prepare('codex', 'codex-1')
+                    excerpt = preview['earlierRequest' if follow_up else 'request']
+                    self.assertIn('Check whether invoice P47 is duplicated.', excerpt)
+                    self.assertTrue(excerpt.endswith('[redacted] Do not edit any files.'))
+                    self.assertEqual(excerpt.count('[middle omitted]'), 1)
+                    self.assertLessEqual(h.byte_count(excerpt), sessions.EARLIER_REQUEST_LIMIT if follow_up else 950)
+                    self.assertLessEqual(preview['bytes'], h.PROMPT_LIMIT)
+                    self.assertNotIn('fixture-secret', preview['packet'])
+
     def test_claude_follow_up_stops_at_boundary_or_changed_directory(self):
         session_id, path = self.claude_store()
 

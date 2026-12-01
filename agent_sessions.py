@@ -28,6 +28,8 @@ ROUTINE_WINDOW = 30
 FOLLOW_UP_LOOKBACK = 5
 EARLIER_REQUEST_LIMIT = 650
 HANDOFF_NOTE_LIMIT = 600
+RAW_TEXT_LIMIT = 20_000
+REQUEST_GAP = ' [middle omitted] '
 CLAUDE_HEAD = 64 * 1024
 CLAUDE_ID = re.compile(r'[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}')
 SECRET = re.compile(
@@ -86,10 +88,11 @@ def choose_excerpt(messages, scoped=False):
             in_older_turn = not scoped
         elif in_older_turn and not pending:
             user_turns += 1
-            if role == 'user':
+            if role in ('user', 'plain-user'):
                 if user_role(text) == 'follow-up' or ACK.fullmatch(text.strip().rstrip('.!。！')):
                     break
-                candidate = h.clip(text, EARLIER_REQUEST_LIMIT)
+                clip = clip_request if role == 'plain-user' else h.clip
+                candidate = clip(text, EARLIER_REQUEST_LIMIT)
                 if not scoped:
                     earlier = candidate
                     break
@@ -127,13 +130,31 @@ def connection(path):
     return db
 
 
-def safe_text(value, limit):
+def clip_request(text, limit):
+    encoded = text.encode('utf-8')
+    if len(encoded) <= limit:
+        return text
+    usable = limit - len(REQUEST_GAP)
+    head = usable // 2
+    return (encoded[:head].decode('utf-8', 'ignore').rstrip() + REQUEST_GAP
+            + encoded[-(usable - head):].decode('utf-8', 'ignore').lstrip())
+
+
+def safe_text(value, limit, *, clip=h.clip):
     if not isinstance(value, str):
         return ''
-    value = EMBED.sub(' ', value[:20000])
+    value = EMBED.sub(' ', value[:RAW_TEXT_LIMIT])
     value = re.sub(r'(?s)```.*?(?:```|\Z)', ' ', value)
     value = re.sub(r'(?s)-----BEGIN [^-]*PRIVATE KEY-----.*?(?:-----END [^-]*PRIVATE KEY-----|\Z)', ' ', value)
-    return h.clip(' '.join(SECRET.sub('[redacted]', value).split()), limit)
+    return clip(' '.join(SECRET.sub('[redacted]', value).split()), limit)
+
+
+def request_message(raw, text_only):
+    role = user_role(raw) if text_only else 'user'
+    if role == 'user' and text_only and isinstance(raw, str) and len(raw) <= RAW_TEXT_LIMIT:
+        # Preserve both ends when choose_excerpt applies the smaller lookback budget, too.
+        return 'plain-user', safe_text(raw, 950, clip=clip_request)
+    return role, safe_text(raw, 950)
 
 
 def valid_directory(value):
@@ -453,9 +474,8 @@ def codex_messages(lines, directory):
         if kind == 'turn_context':
             yield 'scope', valid_directory(payload.get('cwd')) == directory
         elif kind == 'event_msg' and payload.get('type') == 'user_message':
-            raw = payload.get('message')
-            plain = None if any(payload.get(key) for key in ('images', 'local_images', 'text_elements')) else raw
-            yield user_role(plain), safe_text(raw, 950)
+            text_only = not any(payload.get(key) for key in ('images', 'local_images', 'text_elements'))
+            yield request_message(payload.get('message'), text_only)
         if kind != 'response_item' or payload.get('type') != 'message':
             continue
         content = payload.get('content')
@@ -463,11 +483,14 @@ def codex_messages(lines, directory):
             continue
         role = payload.get('role')
         if role == 'user' or (role == 'assistant' and payload.get('phase') in (None, 'final_answer')):
-            kinds = ('input_text',) if role == 'user' else ('output_text',)
-            text = safe_text(' '.join(item['text'][:5000] for item in content[:10] if isinstance(item, dict)
-                                      and item.get('type') in kinds and isinstance(item.get('text'), str)),
-                             950 if role == 'user' else 825)
-            yield user_role(plain_text(content, 'input_text')) if role == 'user' else role, text
+            plain = plain_text(content, 'input_text') if role == 'user' else None
+            if isinstance(plain, str):
+                yield request_message(plain, True)
+            else:
+                kind = 'input_text' if role == 'user' else 'output_text'
+                raw = ' '.join(item['text'][:5000] for item in content[:10] if isinstance(item, dict)
+                               and item.get('type') == kind and isinstance(item.get('text'), str))
+                yield role, safe_text(raw, 950 if role == 'user' else 825)
 
 
 def opencode_messages(db, session_id):
@@ -520,8 +543,7 @@ def v2_opencode_messages(messages):
         if role == 'compaction':
             break
         if role == 'user':
-            raw = message.get('text')
-            yield user_role(raw) if v2_opencode_text_only(message) else 'user', safe_text(raw, 950)
+            yield request_message(message.get('text'), v2_opencode_text_only(message))
         elif role == 'assistant' and not message.get('error'):
             content = message.get('content')
             if isinstance(content, list):

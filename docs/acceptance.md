@@ -118,6 +118,20 @@ On Windows with OpenCode V2, the registered Codex app, local Ollama `qwen2.5:7b`
 python scripts/check_opencode_v2.py C:\path\to\opencode.exe --managed --codex
 ```
 
+<a id="long-request-tail"></a>
+
+### 长请求末尾的约束 / Constraints at the end of a long request
+
+v0.3.10 在 Codex 和 OpenCode V2 的完整纯文本请求被截短时保留首尾，并标明中段省略。当前请求仍最多 950 UTF-8 字节，只有「继续」时的此前请求仍最多 650 字节，总包仍最多 6,000 字节。脱敏先于摘录；带附件或未完整读取的请求不启用这项处理。并非所有约束都会留下，确认前仍需核对预览。
+
+With `--long-request`, the fixture puts `Do not edit files.` at the end of a long duplicate-ID request, then sends a bare `Continue`. On Windows x64 with OpenCode `2.4.3` and the registered Codex CLI `0.171.0-alpha.13.2`, the **1,253-byte** packet kept both the goal and that final constraint, and reached a fresh interactive Codex session in the original folder. The source session and synthetic directory remained intact. This checks delivery, not the Codex model's response, general token usage, or external adoption.
+
+```powershell
+python scripts/check_opencode_v2.py C:\path\to\opencode.exe --managed --codex --long-request
+```
+
+In a separate run with `--managed --interactive --long-request`, a fresh OpenCode V2 session in the original folder received the same-sized packet and recovered **2/2** scripted facts: duplicate ID A17 and edits not allowed. The local model was `qwen2.5:7b`. OpenCode reported 468 input tokens, 3 cache reads, and 20 output tokens for the final step. This single sample is not a token-savings comparison.
+
 <a id="bare-continue"></a>
 
 ## 只有「继续」时的对照 / Bare "Continue" comparison
