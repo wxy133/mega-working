@@ -21,6 +21,7 @@ class AgentSessionTests(unittest.TestCase):
         self.project = self.root / 'local project'
         self.project.mkdir()
         for name, value in {'CODEX_HOME': str(self.root), 'XDG_DATA_HOME': str(self.root), 'OPENCODE_DB': 'fixture.db',
+                            'XDG_STATE_HOME': str(self.root), 'MEGAWORKING_OPENCODE_V2_URL': '',
                             'CLAUDE_CONFIG_DIR': str(self.root / 'claude')}.items():
             original = os.environ.get(name)
             if original is None:

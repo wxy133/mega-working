@@ -211,8 +211,7 @@ def list_sessions(agent):
                 if len(cards) == LIST_LIMIT:
                     break
         return {'supported': True, 'sessions': cards}
-    if agent == 'opencode' and opencode_v2.configured():
-        client = opencode_v2.connect()
+    if agent == 'opencode' and (client := opencode_v2.active_client()):
         cards = []
         for item in client.sessions(SCAN_LIMIT):
             if (row := opencode_v2.row(item)) and (card := session_card(agent, row)):
@@ -528,10 +527,9 @@ def v2_opencode_messages(messages):
                 yield 'assistant', safe_text(raw, 825)
 
 
-def v2_opencode_context(session_id, with_skills):
+def v2_opencode_context(client, session_id, with_skills):
     if not opencode_v2.SESSION_ID.fullmatch(session_id):
         raise h.HandoffError('The selected OpenCode V2 session ID is invalid.')
-    client = opencode_v2.connect()
     row = opencode_v2.row(client.session(session_id))
     card = session_card('opencode', row) if row and row['id'] == session_id else None
     if not card:
@@ -595,12 +593,19 @@ def prepare(agent, session_id, with_skills=False, *, handoff_notes=None):
         raise h.HandoffError('请选择可交接的本机会话。')
     if agent == 'trae':
         return prepare_capture(session_id, with_skills, handoff_notes=handoff_notes)
+    client = None
     if agent == 'claude':
         card, excerpt, repeat = claude_context(session_id, with_skills)
     elif agent == 'gemini':
         card, excerpt, repeat = gemini_context(session_id, with_skills)
-    elif agent == 'opencode' and opencode_v2.configured():
-        card, excerpt, repeat = v2_opencode_context(session_id, with_skills)
+    elif agent == 'opencode':
+        if opencode_v2.configured() and not opencode_v2.SESSION_ID.fullmatch(session_id):
+            raise h.HandoffError('The selected OpenCode V2 session ID is invalid.')
+        client = opencode_v2.active_client()
+        if client:
+            card, excerpt, repeat = v2_opencode_context(client, session_id, with_skills)
+        else:
+            card, excerpt, repeat = sqlite_context(agent, session_id, with_skills)
     else:
         card, excerpt, repeat = sqlite_context(agent, session_id, with_skills)
     if not excerpt.request and not excerpt.report:
@@ -608,6 +613,9 @@ def prepare(agent, session_id, with_skills=False, *, handoff_notes=None):
     root, git, pins = git_details(Path(card['directory']))
     preview = preview_packet(agent, card, excerpt.request, excerpt.report, git, pins,
                              earlier=excerpt.earlier, follow_up=excerpt.follow_up, handoff_notes=handoff_notes)
+    if client:
+        preview['sourceService'] = client.identity
+        preview['stamp'] = hashlib.sha256((preview['stamp'] + client.identity).encode('ascii')).hexdigest()
     if with_skills:
         preview['skills'] = {**routines.drafts(root, repeat), 'directory': str(root)}
     return preview

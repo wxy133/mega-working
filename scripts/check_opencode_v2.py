@@ -39,16 +39,16 @@ def session(exe, project, env, url, message, *options):
     return finishes[-1]['sessionID'], answer, finishes[-1]['part']['tokens']
 
 
-def wait_for_server(server, url, password):
+def wait_for_server(server, url, password, pid):
     auth = b64encode(f'opencode:{password}'.encode()).decode('ascii')
     opener = build_opener(ProxyHandler({}))
     req = Request(url + '/api/info', headers={'Authorization': f'Basic {auth}'})
     for _ in range(80):
-        check(server.poll() is None, 'OpenCode serve exited before becoming ready.')
+        check(server is None or server.poll() is None, 'OpenCode serve exited before becoming ready.')
         try:
             with opener.open(req, timeout=1) as reply:
                 info = json.load(reply)
-            check(info['version'].startswith('2.') and info['pid'] == server.pid, 'Unexpected OpenCode server identity.')
+            check(info['version'].startswith('2.') and info['pid'] == pid, 'Unexpected OpenCode server identity.')
             try:
                 with opener.open(url + '/api/session', timeout=1):
                     raise RuntimeError('The private test server accepted a request without the password.')
@@ -65,7 +65,8 @@ def wait_for_server(server, url, password):
 def interactive_handoff(source, project, preview):
     from winpty import PtyProcess
 
-    client = opencode_v2.connect()
+    client = opencode_v2.active_client()
+    check(client is not None, 'No verified OpenCode V2 service is available.')
     consoles = []
 
     def drain(pty):
@@ -120,7 +121,7 @@ def interactive_handoff(source, project, preview):
             reader.join(2)
 
 
-def run(exe, interactive=False):
+def run(exe, interactive=False, managed=False):
     with TemporaryDirectory(prefix='mw opencode v2 ') as name:
         root = Path(name).resolve()
         db = root / 'v2.db'
@@ -133,10 +134,12 @@ def run(exe, interactive=False):
             'handoff-target': {**agent, 'prompt': 'Use only the handoff notes. Return a JSON object with id '
                                                'and allow_edits based on the earlier duplicate-ID request. No tools.'},
         }}), encoding='utf-8')
-        env = {key: value for key, value in os.environ.items() if not key.startswith(('OPENCODE_', 'XDG_'))}
+        env = {key: value for key, value in os.environ.items()
+               if not key.upper().startswith(('OPENCODE_', 'MEGAWORKING_OPENCODE_', 'XDG_'))}
         env.update({f'XDG_{kind}_HOME': str(root / kind.lower()) for kind in ('DATA', 'CONFIG', 'CACHE', 'STATE')})
         password = secrets.token_hex(24)
-        env.update(OPENCODE_PASSWORD=password, OPENCODE_CONFIG=str(config), OPENCODE_DB=str(db),
+        env.update(OPENCODE_CONFIG=str(config), OPENCODE_DB=str(db),
+                   PATH=str(exe.parent) + os.pathsep + env.get('PATH', ''),
                    OPENCODE_DISABLE_AUTOUPDATE='true', OPENCODE_DISABLE_MODELS_FETCH='true')
         db_path = subprocess.check_output([str(exe), 'debug', 'paths', 'db'], cwd=project, env=env,
                                           encoding='utf-8', timeout=10).strip()
@@ -145,25 +148,44 @@ def run(exe, interactive=False):
             sock.bind(('127.0.0.1', 0))
             port = sock.getsockname()[1]
         url = f'http://127.0.0.1:{port}'
-        server = subprocess.Popen([str(exe), 'serve', '--hostname', '127.0.0.1', '--port', str(port)], cwd=project,
-                                  env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        server = None
+        options = {}
         try:
-            version = wait_for_server(server, url, password)
-            with patch.dict(os.environ, {**env, opencode_v2.URL_ENV: url, opencode_v2.PASSWORD_ENV: password,
-                                         opencode_v2.EXECUTABLE_ENV: str(exe),
-                                         'MEGAWORKING_HOME': str(root / 'megaworking')}, clear=True):
-                check(not workbench.mutate('sessions', {'agent': 'opencode'})['sessions'], 'Fresh server is not empty.')
+            if managed:
+                def service(*args):
+                    return subprocess.check_output([str(exe), 'service', *args], cwd=project, env=env,
+                                                   encoding='utf-8', timeout=25).strip()
+                service('set', 'port', str(port))
+                service('start')
+                check(service('status') == url, 'OpenCode did not register the expected managed endpoint.')
+                registration = Path(env['XDG_STATE_HOME']) / 'opencode' / 'service.json'
+                record = json.loads(registration.read_text(encoding='utf-8'))
+                password, pid = record['password'], record['pid']
+                check(bool(password), 'OpenCode did not create a private managed service.')
+            else:
+                options = {opencode_v2.URL_ENV: url, opencode_v2.PASSWORD_ENV: password,
+                           opencode_v2.EXECUTABLE_ENV: str(exe)}
+                server = subprocess.Popen([str(exe), 'serve', '--hostname', '127.0.0.1', '--port', str(port)], cwd=project,
+                                          env={**env, 'OPENCODE_PASSWORD': password}, stdout=subprocess.DEVNULL,
+                                          stderr=subprocess.DEVNULL)
+                pid = server.pid
+            fixture_env = {**env, 'OPENCODE_PASSWORD': password}
+            version = wait_for_server(server, url, password, pid)
+            with patch.dict(os.environ, {**env, **options, 'MEGAWORKING_HOME': str(root / 'megaworking')}, clear=True):
+                initial = workbench.mutate('sessions', {'agent': 'opencode'})
+                check(initial.get('backend') == 'opencode-v2' and not initial['sessions'],
+                      'The managed service is not selected or is not empty.')
                 check(db.is_file(), 'The isolated OpenCode database was not created.')
                 source_opts = ['--agent', 'handoff-source']
-                source, _, _ = session(exe, project, env, url, 'Run tests', *source_opts, '--title', 'Synthetic V2 source')
+                source, _, _ = session(exe, project, fixture_env, url, 'Run tests', *source_opts, '--title', 'Synthetic V2 source')
                 data = {'agent': 'opencode', 'id': source}
                 for count in (2, 3):
-                    session(exe, project, env, url, 'Run tests', *source_opts, '--session', source)
+                    session(exe, project, fixture_env, url, 'Run tests', *source_opts, '--session', source)
                     result = workbench.mutate('session-preview', data)['skills']
                     check(result['best'] == count and bool(result['items']) == (count == 3), 'Unexpected Skill threshold.')
-                session(exe, project, env, url, 'Inspect duplicate ID A17 next. Do not edit files.', *source_opts,
+                session(exe, project, fixture_env, url, 'Inspect duplicate ID A17 next. Do not edit files.', *source_opts,
                         '--session', source)
-                session(exe, project, env, url, 'Continue', *source_opts, '--session', source)
+                session(exe, project, fixture_env, url, 'Continue', *source_opts, '--session', source)
                 cards = workbench.mutate('sessions', {'agent': 'opencode'})['sessions']
                 check(len(cards) == 1 and cards[0]['id'] == source, 'Synthetic source is not the only listed session.')
                 preview = workbench.mutate('session-preview', data)
@@ -176,7 +198,7 @@ def run(exe, interactive=False):
                 if interactive:
                     target, answer, tokens = interactive_handoff(source, project, preview)
                 else:
-                    target, answer, tokens = session(exe, project, env, url, packet, '--agent', 'handoff-target',
+                    target, answer, tokens = session(exe, project, fixture_env, url, packet, '--agent', 'handoff-target',
                                                      '--title', 'Synthetic V2 recipient')
                 answer = answer.strip()
                 answer = re.sub(r'\A```(?:json)?\s*|\s*```\Z', '', answer)
@@ -185,19 +207,23 @@ def run(exe, interactive=False):
                 check(target != source and any(c['id'] == target and c['directory'] == str(project) for c in cards),
                       'Target did not start a fresh session in the original directory.')
                 print(json.dumps({'openCode': version, 'model': MODEL, 'newSession': True, 'sameFolder': True,
-                                  'interactive': interactive, 'facts': '2/2', 'packetBytes': preview['bytes'],
+                                  'managed': managed, 'interactive': interactive, 'facts': '2/2', 'packetBytes': preview['bytes'],
                                   'lastStepTokens': tokens}))
         finally:
-            if server.poll() is None:
-                server.terminate()
-            server.wait(timeout=10)
+            if managed:
+                service('stop')
+            elif server is not None:
+                if server.poll() is None:
+                    server.terminate()
+                server.wait(timeout=10)
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('opencode', type=Path)
     parser.add_argument('--interactive', action='store_true', help='Verify the Windows TUI using optional pywinpty.')
+    parser.add_argument('--managed', action='store_true', help='Verify automatic discovery of an isolated managed service.')
     args = parser.parse_args()
     if args.interactive and os.name != 'nt':
         parser.error('--interactive requires Windows and pywinpty')
-    run(args.opencode.resolve(strict=True), args.interactive)
+    run(args.opencode.resolve(strict=True), args.interactive, args.managed)

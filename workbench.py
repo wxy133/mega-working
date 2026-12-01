@@ -30,11 +30,11 @@ STATIC = {"/": (WEB / "index.html", "text/html; charset=utf-8"),
           "/icon.svg": (h.APP.parent / "assets" / "handoff-icon.svg", "image/svg+xml")}
 
 
-def discover_agents(probes=None):
+def discover_agents(probes=None, *, local_opencode=False):
     if probes is None:
         probes = {key: agent_tools.probe(key) for key, tool in agent_tools.TOOLS.items() if tool.command}
     agents = {key: detected for key, (detected, _) in probes.items()}
-    if opencode_v2.configured():
+    if local_opencode or opencode_v2.configured():
         agents['opencode'] = True
     agents["trae"] = False
     if os.name != "nt":
@@ -85,8 +85,11 @@ def launch_session(preview, target):
     if os.name != "nt":
         raise h.HandoffError("此系统请复制交接包，在目标工具的新会话中提交。")
     options = {}
-    if target == 'opencode' and opencode_v2.configured():
-        args, options['env'] = opencode_v2.launch_args(agent_tools.probe('opencode')[1], preview['packet'])
+    client = opencode_v2.active_client() if target == 'opencode' else None
+    if target == 'opencode' and (source := preview.get('sourceService')) and (not client or source != client.identity):
+        raise h.HandoffError('OpenCode 本机服务已更换，请重新读取会话或复制交接包。')
+    if client:
+        args, options['env'] = opencode_v2.launch_args(agent_tools.probe('opencode')[1], preview['packet'], client=client)
     else:
         args = agent_tools.launch_args(target, preview['packet'])
     try:
@@ -110,6 +113,7 @@ def mutate(action, data):
         preview = agent_sessions.prepare(data.get("agent"), data.get("id"), with_skills=action != "session-launch",
                                          handoff_notes=notes)
         if action == "session-preview":
+            preview.pop('sourceService', None)
             return preview
         if preview["stamp"] != data.get("stamp"):
             raise h.HandoffError("会话、交接补充或工作区状态已更新，请更新交接包后重试。")
@@ -188,14 +192,15 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/api/boot":
             probes = {key: agent_tools.probe(key) for key, tool in agent_tools.TOOLS.items() if tool.command}
             states = {key: agent_tools.launcher_state(key, *probes.get(key, (False, None))) for key in agent_tools.TOOLS}
-            if opencode_v2.configured():
+            local_opencode = not opencode_v2.configured() and opencode_v2.registered_client() is not None
+            if local_opencode or opencode_v2.configured():
                 if os.name != 'nt':
                     states['opencode'] = 'manual-platform'
                 else:
                     states['opencode'] = 'ready' if opencode_v2.launcher(probes['opencode'][1]) else 'opencode-v2-required'
             launchers = {key: state == "ready" for key, state in states.items()}
             return self.send_json({"cwd": str(Path.cwd()), "limit": h.PROMPT_LIMIT, "launchers": launchers,
-                                   "launcherStates": states, "agents": discover_agents(probes),
+                                   "launcherStates": states, "agents": discover_agents(probes, local_opencode=local_opencode),
                                    "catalog": agent_tools.catalog(agent_sessions.SOURCES)})
         if self.path == "/api/agents":
             return self.send_json(discover_agents())

@@ -25,7 +25,7 @@ Open **Demo (演示)** to try a handoff without installing an agent. In **Local 
 | Tools | Read local sessions | Receive handoffs |
 | --- | --- | --- |
 | Codex CLI, Claude Code, OpenCode V1 | Yes | Fresh CLI session with the handoff in the original folder |
-| OpenCode V2 | [Opt-in local service](docs/opencode-v2.md#setup) | On Windows, open a fresh session on that service in the original folder with a compatible V2 CLI; otherwise copy |
+| OpenCode V2 | v0.3.6 detects its running local background service, or [specify a local service](docs/opencode-v2.md#setup) | On Windows, open a fresh session on that service in the original folder with a compatible V2 CLI; otherwise copy |
 | Gemini CLI | [Verified with 0.71.1 JSONL main sessions](docs/acceptance.md#gemini-cli-handoff), v0.3.4 or current source | Fresh CLI session with the handoff in the original folder |
 | Antigravity CLI, Cursor CLI, GitHub Copilot CLI | No | Fresh CLI session with the handoff in the original folder |
 | Grok Build | No | Open CLI in the original folder, then paste the copied handoff |

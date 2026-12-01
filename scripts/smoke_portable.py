@@ -39,7 +39,8 @@ def smoke(archive):
             {'id': 'synthetic-message', 'type': 'user', 'content': [{'text': 'Inspect the Gemini fixture.'}]},
         ))) + '\n', encoding='utf-8')
         isolated = {**os.environ, 'PATH': str(Path(os.environ['SystemRoot']) / 'System32'),
-                    'MEGAWORKING_HOME': str(temp / 'local data'), 'GEMINI_CLI_HOME': str(gemini_home)}
+                    'MEGAWORKING_HOME': str(temp / 'local data'), 'GEMINI_CLI_HOME': str(gemini_home),
+                    'XDG_STATE_HOME': str(temp / 'state'), 'MEGAWORKING_OPENCODE_V2_URL': ''}
         launcher = [os.environ['ComSpec'], '/d', '/c', 'call', str(folder / 'megaworking.cmd')]
         result = subprocess.run([*launcher, '--version'], cwd=project, env=isolated,
                                 check=True, capture_output=True, timeout=15)

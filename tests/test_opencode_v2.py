@@ -6,8 +6,9 @@ from pathlib import Path
 import subprocess
 from tempfile import TemporaryDirectory
 from threading import Thread
+from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import agent_sessions as sessions
 import handoff as h
@@ -56,9 +57,76 @@ class OpenCodeV2Tests(unittest.TestCase):
         self.addCleanup(server.shutdown)
         self.url = f'http://127.0.0.1:{server.server_port}'
         env = patch.dict(os.environ, {v2.URL_ENV: self.url, v2.PASSWORD_ENV: 'fixture-password',
+                                      v2.DISCOVERY_ENV: '', 'XDG_STATE_HOME': str(self.project / 'state'),
                                       'MEGAWORKING_HOME': str(self.project / 'store')})
         env.start()
         self.addCleanup(env.stop)
+
+    def register(self, **changes):
+        path = Path(os.environ['XDG_STATE_HOME']) / 'opencode' / 'service.json'
+        path.parent.mkdir(parents=True, exist_ok=True)
+        record = {'url': self.url, 'version': '2.4.3', 'pid': 1234, 'password': 'managed-secret', **changes}
+        path.write_text(json.dumps(record), encoding='utf-8')
+        self.payloads['/api/info']['pid'] = 1234
+
+    def test_managed_service_reads_selected_session_without_explicit_settings(self):
+        self.register()
+        self.payloads[MESSAGES + '40']['data'] = [{'id': 'u1', 'type': 'user', 'text': 'Inspect the fixture'}]
+        with patch.dict(os.environ, {v2.URL_ENV: ''}):
+            result = sessions.list_sessions('opencode')
+            self.assertEqual([card['id'] for card in result['sessions']], [SESSION])
+            self.assertEqual([path for path, _ in self.requests], ['/api/info', LIST])
+            preview = workbench.mutate('session-preview', {'agent': 'opencode', 'id': SESSION})
+        self.assertEqual(preview['request'], 'Inspect the fixture')
+        self.assertNotIn('sourceService', preview)
+        self.assertNotIn('managed-secret', json.dumps(preview))
+        self.assertTrue(all(auth == 'Basic ' + b64encode(b'opencode:managed-secret').decode()
+                            for _, auth in self.requests))
+
+    def test_explicit_service_wins_and_discovery_can_be_disabled(self):
+        self.register()
+        self.assertIsNotNone(v2.active_client())
+        self.assertEqual(self.requests, [('/api/info', 'Basic ' + b64encode(b'opencode:fixture-password').decode())])
+        with patch.dict(os.environ, {v2.URL_ENV: '', v2.DISCOVERY_ENV: '0'}):
+            self.assertIsNone(v2.active_client())
+        self.assertEqual(len(self.requests), 1)
+
+    def test_managed_service_checks_url_shape_and_exact_identity(self):
+        with patch.dict(os.environ, {v2.URL_ENV: ''}):
+            for changes in ({'url': 'https://example.invalid'}, {'url': self.url + '/elsewhere'},
+                            {'pid': True}, {'password': None}, {'version': '1.19.6'}):
+                with self.subTest(changes=changes):
+                    self.register(**changes)
+                    self.assertIsNone(v2.active_client())
+            self.assertEqual(self.requests, [])
+            self.register(pid=1235)
+            self.assertIsNone(v2.active_client())
+            self.register(version='2.2.6')
+            self.assertIsNone(v2.active_client())
+            self.assertEqual([path for path, _ in self.requests], ['/api/info', '/api/info'])
+
+    @unittest.skipUnless(os.name == 'nt', 'Windows console launch')
+    def test_managed_launch_is_pinned_and_replacement_does_not_launch(self):
+        self.register()
+        self.payloads[MESSAGES + '40']['data'] = [{'id': 'u1', 'type': 'user', 'text': 'Inspect the fixture'}]
+        launch = Mock()
+        launch.return_value.wait.side_effect = subprocess.TimeoutExpired('verified.exe', 0.35)
+        create_console = SimpleNamespace(Popen=launch, CREATE_NEW_CONSOLE=subprocess.CREATE_NEW_CONSOLE,
+                                         TimeoutExpired=subprocess.TimeoutExpired)
+        with patch.dict(os.environ, {v2.URL_ENV: ''}), patch('agent_tools.probe', return_value=(True, ['verified.exe'])), \
+                patch.object(v2, 'launcher', return_value=['verified.exe']), patch.object(workbench, 'subprocess', create_console):
+            preview = sessions.prepare('opencode', SESSION)
+            workbench.launch_session(preview, 'opencode')
+            self.assertEqual(launch.call_args.args[0], ['verified.exe', '--server', self.url, '--prompt', preview['packet']])
+            self.assertEqual(launch.call_args.kwargs['env']['OPENCODE_PASSWORD'], 'managed-secret')
+            self.assertEqual(launch.call_args.kwargs['cwd'], str(self.project))
+            launch.reset_mock()
+            self.register(pid=1235)
+            self.payloads['/api/info']['pid'] = 1235
+            self.assertNotEqual(sessions.prepare('opencode', SESSION)['stamp'], preview['stamp'])
+            with self.assertRaisesRegex(h.HandoffError, 'OpenCode'):
+                workbench.launch_session(preview, 'opencode')
+            launch.assert_not_called()
 
     def test_listing_requests_only_metadata_and_filters_unsafe_cards(self):
         self.payloads[LIST]['data'] += [None, {**self.card, 'parentID': SESSION},

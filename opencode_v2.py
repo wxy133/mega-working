@@ -1,7 +1,8 @@
-"""Bounded read-only client for an explicitly configured local OpenCode 2 server."""
+"""Bounded read-only client for a local OpenCode 2 server."""
 
 from base64 import b64encode
 from contextlib import closing
+from hashlib import sha256
 from http.client import HTTPConnection, HTTPException
 import json
 import os
@@ -15,10 +16,12 @@ import handoff as h
 URL_ENV = 'MEGAWORKING_OPENCODE_V2_URL'
 PASSWORD_ENV = 'MEGAWORKING_OPENCODE_V2_PASSWORD'
 EXECUTABLE_ENV = 'MEGAWORKING_OPENCODE_V2_EXE'
+DISCOVERY_ENV = 'MEGAWORKING_OPENCODE_V2_DISCOVERY'
 LOOPBACK_URL = re.compile(r'http://(127\.0\.0\.1|\[::1\]):([1-9][0-9]{0,4})/?')
 SESSION_ID = re.compile(r'ses_[0-9A-Za-z]{1,120}')
 CLI_VERSION = re.compile(r'(?:opencode v)?2\.\d+\.\d+(?:[-+][\w.+-]+)?', re.I)
 RESPONSE_LIMIT = 1024 * 1024
+REGISTRATION_LIMIT = 8192
 MESSAGE_LIMIT = 40
 TIMEOUT = 2
 _password = None
@@ -52,7 +55,44 @@ def connect():
     info = client.get('/api/info')
     if not isinstance(info.get('version'), str) or not info['version'].startswith('2.'):
         raise h.HandoffError('The configured local service is not OpenCode V2.')
+    client.identify(info)
     return client
+
+
+def active_client():
+    if configured():
+        return connect()
+    return registered_client()
+
+
+def registered_client():
+    if os.environ.get(DISCOVERY_ENV) == '0':
+        return None
+    state = Path(os.environ.get('XDG_STATE_HOME') or Path.home() / '.local' / 'state')
+    if not state.is_absolute() or state.as_posix().startswith('//'):
+        return None
+    try:
+        # Read only OpenCode's standard managed-service registration, not its credentials store.
+        registration = (state / 'opencode' / 'service.json').resolve(strict=True)
+        if registration.as_posix().startswith('//') or not registration.is_file():
+            return None
+        with registration.open('rb') as stream:
+            raw = stream.read(REGISTRATION_LIMIT + 1)
+        if len(raw) > REGISTRATION_LIMIT or not isinstance(record := json.loads(raw), dict):
+            return None
+        url, version, pid, secret = (record.get(key) for key in ('url', 'version', 'pid', 'password'))
+        match = LOOPBACK_URL.fullmatch(url) if isinstance(url, str) else None
+        if (not match or int(match[2]) > 65535 or not isinstance(version, str) or not CLI_VERSION.fullmatch(version)
+                or type(pid) is not int or pid <= 0 or not isinstance(secret, str) or not secret):
+            return None
+        client = Client(match[1].strip('[]'), int(match[2]), secret)
+        info = client.get('/api/info')
+        if info.get('version') != version or type(info.get('pid')) is not int or info['pid'] != pid:
+            return None
+        client.identify(info)
+        return client
+    except (OSError, ValueError, RecursionError, RuntimeError, h.HandoffError):
+        return None
 
 
 def launcher(probed):
@@ -74,16 +114,17 @@ def launcher(probed):
     return probed if result.returncode == 0 and CLI_VERSION.fullmatch(result.stdout.strip()) else None
 
 
-def launch_args(probed, packet):
+def launch_args(probed, packet, *, client=None):
     command = launcher(probed)
     if not command:
         raise h.HandoffError(f'未找到 OpenCode V2 CLI。请复制交接包，或设置 {EXECUTABLE_ENV} 后重新检测。')
-    client = connect()
+    if client is None:
+        client = connect()
     env = {key: value for key, value in os.environ.items()
            if key.upper() not in {PASSWORD_ENV, 'OPENCODE_PASSWORD', 'NO_PROXY'}}
     no_proxy = os.environ.get('NO_PROXY', '')
     env['NO_PROXY'] = ','.join(filter(None, (no_proxy, '127.0.0.1', '::1', '[::1]')))
-    if secret := password():
+    if secret := client.secret:
         env['OPENCODE_PASSWORD'] = secret
     return [*command, '--server', client.url, '--prompt', packet], env
 
@@ -93,9 +134,14 @@ class Client:
         self.host, self.port = host, port
         self.url = f'http://[{host}]:{port}' if ':' in host else f'http://{host}:{port}'
         self.headers = {'Accept': 'application/json'}
+        self.secret = password
         if password:
             key = b64encode(f'opencode:{password}'.encode()).decode('ascii')
             self.headers['Authorization'] = f'Basic {key}'
+
+    def identify(self, info):
+        identity = json.dumps([self.url, info.get('pid'), info['version']], ensure_ascii=True)
+        self.identity = sha256(identity.encode('ascii')).hexdigest()
 
     def get(self, path):
         # This direct connection neither uses the environment proxy nor follows redirects.

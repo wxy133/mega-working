@@ -92,6 +92,18 @@ python scripts/check_opencode_v2.py C:\path\to\opencode.exe
 python scripts/check_opencode_v2.py C:\path\to\opencode.exe --interactive
 ```
 
+<a id="opencode-v2-managed"></a>
+
+### 自动识别后台服务 / Managed-service discovery
+
+2026-12-01，在 Windows x64 用真实 OpenCode `2.4.3`、本机 Ollama `qwen2.5:7b` 和隔离的默认启动方式 `opencode service start` 复跑交互终端。不给 megaworking 设置 OpenCode 的 URL、密码或可执行文件覆盖项。它自动列出临时服务里的来源会话，确认交接后在同一服务、原目录创建独立会话。原样交付 **652 字节**，接手方恢复 **2/2 个预设事实**；最后一步报告 360 输入 token、3 缓存读取 token、20 输出 token。只测了一个合成任务，不代表生产环境命中率、实际计费或独立用户试用。
+
+Windows x64, OpenCode `2.4.3`, local Ollama `qwen2.5:7b`, one synthetic run on 2026-12-01. The app discovered the isolated service with no OpenCode connection settings, opened a fresh interactive session in the original directory, and delivered the same 652-byte packet. The receiver recovered 2/2 scripted facts. This is not a production accuracy result or an external pilot.
+
+```powershell
+python scripts/check_opencode_v2.py C:\path\to\opencode.exe --managed --interactive
+```
+
 ## 只有「继续」时的对照
 
 `--compare-follow-up` 在同一个合成源会话中先提出「检查重复 ID A17，禁止修改文件」，随后只说 `Continue`。来源 Agent 被固定为只回复 `PENDING`，标题不包含任务事实。两个新的 `opencode run` 会话分别收到原始交接包和去掉「此前任务线索」的同一份交接包。检查新会话能否恢复重复 ID 和禁止编辑这两个预设事实；工具权限全关，不执行任务。

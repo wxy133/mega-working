@@ -65,7 +65,7 @@ cd mega-working
 | 工具 | 读取本机会话 | 接收方式 |
 | --- | --- | --- |
 | Codex CLI、Claude Code、OpenCode V1 | 支持 | 在原目录启动交互式新会话，并传入短交接包 |
-| OpenCode V2 | [可选本机服务连接](docs/opencode-v2.md#setup) | Windows 使用 V2 CLI 在指定服务和原目录开新会话；没有兼容 CLI 时可复制 |
+| OpenCode V2 | v0.3.6 自动识别运行中的本机后台服务，也可[指定本机服务](docs/opencode-v2.md#setup) | Windows 使用 V2 CLI 在已识别的服务和原目录开新会话；没有兼容 CLI 时可复制 |
 | Gemini CLI | [已实测 0.71.1 JSONL 主会话](docs/acceptance.md#gemini-cli-handoff)，需 v0.3.4 或当前源码 | 在原目录启动交互式新会话，并传入短交接包 |
 | Antigravity CLI、Cursor CLI、独立 GitHub Copilot CLI | 未接入 | 在原目录启动交互式新会话，并传入短交接包 |
 | Grok Build | 未接入 | 在原目录启动 CLI，同时复制交接包，手动粘贴 |
