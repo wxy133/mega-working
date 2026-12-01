@@ -44,6 +44,11 @@ The target picker distinguishes a missing CLI, an incompatible launcher, and a p
 
 When you prepare a handoff, megaworking looks for three independent requests of the same kind in the selected session. Supported routines include tests, review, diff summaries, linting, and local builds. Review the draft before saving it under `.agents/skills/` in the source project. No chat transcript, extra model call, background hook, or Skill text is added to the handoff. [Detection and test notes](docs/routines.md).
 
+## Standalone Skill and team pilot
+
+- **Prefer not to install the desktop app?** The [standalone paid Skill on Agensi](https://www.agensi.io/skills/megaworking-handoff-coding-agent-checkpoints) turns the current task into a paste-ready checkpoint. It does not read local chat history or launch another agent, and it is not required for the free star map.
+- **Switch agents as a team?** [Express interest in the team pilot](https://github.com/wxy133/mega-working/discussions/6) to compare manual steps and handoff accuracy on a synthetic task. No payment or real chat logs are needed to participate.
+
 ## What gets transferred
 
 Only a bounded task packet, up to 6,000 UTF-8 bytes. The source chat is not moved or closed. The local service does not call a model to prepare a handoff or automatically send it to a browser chat. The selected agent uses its own account when you start a new session.

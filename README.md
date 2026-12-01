@@ -84,6 +84,11 @@ Google 在 2026 年 6 月 18 日将 Gemini CLI 的免费和 Google One 用户迁
 
 同一个会话里多次说「运行项目测试」？交接预览发现至少 **3 次独立请求**，就会显示可审阅的 Skill 草稿。点「保存到项目」才会写入 `.agents/skills/`；不保存也能照常交接。草稿只用内置流程模板，不保留聊天原文、不装钩子、不占交接包预算。当前支持 Codex、OpenCode、Claude Code 和 Gemini CLI 的五类明确任务，详见 [识别范围与复跑方法](docs/routines.md)。
 
+## 独立 Skill 与团队试点
+
+- **不想安装桌面版？** [Agensi 上的独立付费 Skill](https://www.agensi.io/skills/megaworking-handoff-coding-agent-checkpoints)可把当前任务整理成一段可粘贴的检查点。它不读本机历史、不启动其他 Agent，不是使用免费星图的前置条件。
+- **团队经常切换 Agent？** [报名参与试点](https://github.com/wxy133/mega-working/discussions/6)，用一个合成任务对照交接前后的手动步骤和任务接续情况。不收费、不需要提供真实聊天记录。
+
 ## CLI 与项目 Skill
 
 从**要交接的 Git 项目**执行。把下方的 `C:\path\to\mega-working` 换成实际克隆位置：
