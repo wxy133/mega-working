@@ -5,7 +5,7 @@
 <p align="center"><strong>换工具不掉进度，开新会话不背历史。</strong></p>
 <p align="center">Codex · OpenCode · Trae · Claude Code · Gemini CLI · Grok Build · 更多</p>
 <p align="center">
-  <a href="https://wxy133.github.io/mega-working/?lang=zh"><strong>在线试玩</strong></a> · <a href="https://github.com/wxy133/mega-working/releases/download/v0.3.9/megaworking-windows-x64.zip">Windows 下载</a> · <a href="#compatibility">工具兼容性</a> ·
+  <a href="https://wxy133.github.io/mega-working/?lang=zh"><strong>在线试玩</strong></a> · <a href="https://github.com/wxy133/mega-working/releases/download/v0.3.10/megaworking-windows-x64.zip">Windows 下载</a> · <a href="#compatibility">工具兼容性</a> ·
   <a href="docs/team-pilot.md#zh">团队试点</a> · <a href="https://github.com/wxy133/mega-working/issues/1">帮测一个 Agent</a> · <a href="README.en.md">English</a>
 </p>
 <p align="center">
@@ -36,7 +36,7 @@
 
 ## 快速开始
 
-**Windows x64：** [下载 v0.3.9 便携版 ZIP](https://github.com/wxy133/mega-working/releases/download/v0.3.9/megaworking-windows-x64.zip)，完整解压后双击 `megaworking.cmd`。不需要另装 Python 或 Git；目标 Agent 须已安装且能正常使用。已安装 Codex Windows 应用、但 PATH 里没配置 Codex CLI 时，星图会尝试寻找应用自带的 CLI。星图默认跟随浏览器语言，右上角可切换中英文。[版本说明与校验值](https://github.com/wxy133/mega-working/releases/tag/v0.3.9) · [所有版本](https://github.com/wxy133/mega-working/releases)
+**Windows x64：** [下载 v0.3.10 便携版 ZIP](https://github.com/wxy133/mega-working/releases/download/v0.3.10/megaworking-windows-x64.zip)，完整解压后双击 `megaworking.cmd`。不需要另装 Python 或 Git；目标 Agent 须已安装且能正常使用。已安装 Codex Windows 应用、但 PATH 里没配置 Codex CLI 时，星图会尝试寻找应用自带的 CLI。星图默认跟随浏览器语言，右上角可切换中英文。[版本说明与校验值](https://github.com/wxy133/mega-working/releases/tag/v0.3.10) · [所有版本](https://github.com/wxy133/mega-working/releases)
 
 **只想手动交接，不装桌面版？** 可选 [Agensi 上的独立付费交接 Skill](https://www.agensi.io/skills/megaworking-handoff-coding-agent-checkpoints)，把当前任务整理成一段可复制到新会话的检查点。它不读本机历史，也不启动 Agent。开源星图免费，无需购买 Skill。
 
