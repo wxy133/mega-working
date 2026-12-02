@@ -54,6 +54,20 @@ python scripts/check_claude_handoff.py C:\path\to\claude.exe C:\path\to\opencode
 python scripts/check_gemini_handoff.py C:\path\to\bundle\gemini.js C:\path\to\opencode.exe
 ```
 
+### 长请求末尾约束 / Constraints at the end of a long request
+
+2026-12-02，用同一版本的真实 Gemini CLI 写入超过 5,000 字符的纯文本任务，末尾要求「不要修改文件」，下一条只说 `Continue`。当前源码在 **1,546 字节**的短包中保留了目标与末尾约束，并提示中段已省略。确认原目录、项目文件未改动。带附件或未完整读取的请求不使用首尾保留；脱敏在摘录前。仍只读最近窗口，总包上限不变。
+
+Run the source-side check without OpenCode or a model account. This validates the packet, not a receiver answer or token savings. The attempted OpenCode model step timed out in this check.
+
+```powershell
+python scripts/check_gemini_handoff.py C:\path\to\bundle\gemini.js --long-request --packet-only
+```
+
+### OpenCode → Gemini CLI（隔离终端）
+
+同日在 Windows x64，用真实 OpenCode `1.19.6` 写入合成来源会话。将星图启动过程接到隔离的 ConPTY，明确指定官方 Gemini CLI `0.71.1` 的 npm bundle，关闭其自身重启并响应终端探测。通过回环 Gemini 模拟服务，在原目录看到一个新的 Gemini JSONL 会话，首条用户提示与 **613 字节**的交接包一致（比较时统一换行），项目文件未改。这只验证隔离终端中的提示送达，不验证普通安装发现、默认 Gemini 终端重启、云登录或真实 Gemini 模型的回答。
+
 <a id="opencode-cli-round-trip"></a>
 
 ## OpenCode CLI 合成会话接手

@@ -300,8 +300,7 @@ def gemini_context(session_id, with_skills):
                              'Could not verify the Gemini CLI session or its original folder.')
     card, path = selected
     records = list(gemini_sessions.messages(recent_lines(path)))
-    excerpt = choose_excerpt((user_role(text) if role == 'user' and plain else role,
-                              safe_text(text, 950 if role == 'user' else 825))
+    excerpt = choose_excerpt(request_message(text, plain) if role == 'user' else (role, safe_text(text, 825))
                              for _, role, text, plain in records)
     # A list title can precede a rewind; only put the active task in the packet.
     card['title'] = h.clip(excerpt.earlier or excerpt.request, 300) or 'Gemini session'

@@ -98,10 +98,13 @@ def messages(records):
         elif isinstance(content, list):
             if not content:
                 continue
-            text = ' '.join(part['text'][:5000] for part in content[:10]
-                            if isinstance(part, dict) and isinstance(part.get('text'), str))
             plain = (len(content) == 1 and isinstance(content[0], dict)
-                     and set(content[0]) == {'text'})
+                     and set(content[0]) == {'text'} and isinstance(content[0]['text'], str))
+            if plain and kind == 'user':
+                text = content[0]['text']
+            else:
+                text = ' '.join(part['text'][:5000] for part in content[:10]
+                                if isinstance(part, dict) and isinstance(part.get('text'), str))
         else:
             continue
         if text.strip() and not text.lstrip().startswith(('<session_context>', '<system-reminder>', '<tool_result>')):

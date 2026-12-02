@@ -51,7 +51,7 @@ def gemini_turn(command, project, text, resume=False):
     return result['session_id']
 
 
-def verify(bundle, opencode):
+def verify(bundle, opencode, long_request=False, packet_only=False):
     node = shutil.which('node')
     check(node, 'Node.js is needed to run the published Gemini CLI bundle.')
     with TemporaryDirectory(prefix='megaworking gemini ') as name, ThreadingHTTPServer(('127.0.0.1', 0), GeminiFixture) as server:
@@ -78,29 +78,48 @@ def verify(bundle, opencode):
                    GOOGLE_GEMINI_BASE_URL=f'http://127.0.0.1:{server.server_port}', NO_PROXY='127.0.0.1,localhost',
                    OPENCODE_CONFIG=str(config), OPENCODE_DISABLE_MODELS_FETCH='true', OPENCODE_DISABLE_AUTOUPDATE='true',
                    OPENCODE_DISABLE_AUTO_COMPACT='true', MEGAWORKING_HOME=str(root / 'megaworking'))
-        gemini, target = [node, str(bundle)], [str(opencode)]
+        gemini = [node, str(bundle)]
         thread = Thread(target=server.serve_forever, daemon=True)
         thread.start()
         try:
             with patch.dict(os.environ, env, clear=True):
-                versions = {'gemini': cli(gemini, root, '--version'), 'opencode': cli(target, root, '--version')}
-                check(versions['opencode'].startswith('1.'), 'Pass an OpenCode V1 CLI for this check.')
-                print(json.dumps({'versions': versions, 'geminiBackend': 'loopback stub', 'receiverModel': MODEL}), flush=True)
+                versions = {'gemini': cli(gemini, root, '--version')}
+                if not packet_only:
+                    target = [str(opencode)]
+                    versions['opencode'] = cli(target, root, '--version')
+                    check(versions['opencode'].startswith('1.'), 'Pass an OpenCode V1 CLI for this check.')
+                print(json.dumps({'versions': versions, 'geminiBackend': 'loopback stub',
+                                  'receiverModel': None if packet_only else MODEL}), flush=True)
                 source = gemini_turn(gemini, project, 'Run tests')
                 data = {'agent': 'gemini', 'id': source}
                 for count in (2, 3):
                     check(gemini_turn(gemini, project, 'Run tests', True) == source, 'Gemini did not resume the same session.')
                     skills = workbench.mutate('session-preview', data)['skills']
                     check(skills['best'] == count and bool(skills['items']) == (count == 3), 'Wrong Skill draft threshold.')
-                for text in (TEST_TASK, 'Continue'):
+                task = ('Check duplicate ID G61.' + ' Synthetic background.' * 250 + ' Do not edit files.'
+                        if long_request else TEST_TASK)
+                for text in (task, 'Continue'):
                     check(gemini_turn(gemini, project, text, True) == source, 'Gemini did not resume the same session.')
                 card = saved_card('gemini', source, project)
                 preview = workbench.mutate('session-preview', data)
                 packet = preview['packet']
-                check(preview['directory'] == card['directory'] and preview['earlierRequest'] == TEST_TASK
-                      and preview['followUp'] and preview['bytes'] <= 6000, 'Task or directory lost during handoff.')
+                check(preview['directory'] == card['directory'] and preview['followUp'] and preview['bytes'] <= 6000,
+                      'Follow-up or directory lost during handoff.')
+                earlier = preview['earlierRequest']
+                if long_request:
+                    check(earlier.startswith('Check duplicate ID G61.') and '[middle omitted]' in earlier
+                          and earlier.endswith('Do not edit files.'), 'The long task lost its opening or final constraint.')
+                else:
+                    check(earlier == TEST_TASK, 'Task lost during handoff.')
                 check(all(text not in packet for text in ('<session_context>', FIXTURE_KEY, 'Run tests')),
                       'Unexpected setup text, repeated request or credential in the packet.')
+                observation = {'packetBytes': preview['bytes'], 'longRequestTailRetained': long_request,
+                               'skillThreshold': 3}
+                if packet_only:
+                    check({file.name: file.read_bytes() for file in project.iterdir()} == {fixture.name: original},
+                          'Preview changed the test project.')
+                    print(json.dumps({**observation, 'sourceDirectoryVerified': True, 'receiverRun': False}), flush=True)
+                    return
                 dest, reply, usage = session(target, project, 'handoff-target', packet + TARGET_ASK)
                 saved_card('opencode', dest, project)
                 saved_card('gemini', source, project)
@@ -109,8 +128,8 @@ def verify(bundle, opencode):
                 reply = json.loads(re.sub(r'\A```(?:json)?\s*|\s*```\Z', '', reply))
                 check(reply == {'id': 'G61', 'allow_edits': False} and reply['allow_edits'] is False,
                       'The local receiver missed a task fact.')
-                print(json.dumps({'sameDirectory': True, 'freshSession': True, 'facts': '2/2', 'packetBytes': preview['bytes'],
-                                  'skillThreshold': 3, 'targetUsage': usage}), flush=True)
+                print(json.dumps({**observation, 'sameDirectory': True, 'freshSession': True, 'facts': '2/2',
+                                  'targetUsage': usage}), flush=True)
         finally:
             server.shutdown()
             thread.join(3)
@@ -118,7 +137,11 @@ def verify(bundle, opencode):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    for name in ('gemini_js', 'opencode'):
-        parser.add_argument(name, type=lambda path: Path(path).resolve(strict=True))
+    parser.add_argument('gemini_js', type=lambda path: Path(path).resolve(strict=True))
+    parser.add_argument('opencode', nargs='?', type=lambda path: Path(path).resolve(strict=True))
+    parser.add_argument('--long-request', action='store_true', help='Check a constraint at the end of a long request.')
+    parser.add_argument('--packet-only', action='store_true', help='Verify the source packet without running a receiver model.')
     args = parser.parse_args()
-    verify(args.gemini_js, args.opencode)
+    if not args.packet_only and not args.opencode:
+        parser.error('Provide an OpenCode V1 executable or use --packet-only.')
+    verify(args.gemini_js, args.opencode, args.long_request, args.packet_only)

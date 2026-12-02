@@ -77,6 +77,34 @@ class GeminiSessionTests(unittest.TestCase):
         with self.assertRaises(h.HandoffError):
             sessions.prepare('gemini', '../outside')
 
+    def test_long_plain_request_retains_tail_in_current_and_follow_up_packets(self):
+        task = ('Check duplicate ID G61. ' + '\u80cc\u666f' * 2800
+                + ' token=fixture-secret Do not edit files.')
+        for following, field, limit in (((), 'request', 950),
+                                        ((user('follow', 'Continue'),), 'earlierRequest', sessions.EARLIER_REQUEST_LIMIT)):
+            with self.subTest(field=field):
+                self.write(user('task', task), *following)
+                preview = sessions.prepare('gemini', SESSION)
+                excerpt = preview[field]
+                self.assertTrue(excerpt.startswith('Check duplicate ID G61.'))
+                self.assertIn(sessions.REQUEST_GAP, excerpt)
+                self.assertTrue(excerpt.endswith('[redacted] Do not edit files.'))
+                self.assertNotIn('fixture-secret', preview['packet'])
+                self.assertLessEqual(h.byte_count(excerpt), limit)
+                self.assertLessEqual(preview['bytes'], h.PROMPT_LIMIT)
+
+    def test_long_request_tail_is_not_used_with_an_attachment_or_an_incomplete_excerpt(self):
+        task = 'Check duplicate ID G61. ' + 'background ' * 600 + 'Do not edit files.'
+        attachment = user('attachment', task)
+        attachment['content'].append({'fileData': {'fileUri': 'file:///synthetic'}})
+        oversized = user('oversized', task + ('x' * sessions.RAW_TEXT_LIMIT) + 'Do not edit files.')
+        for message in (attachment, oversized):
+            with self.subTest(message=message['id']):
+                self.write(message)
+                preview = sessions.prepare('gemini', SESSION)
+                self.assertNotIn(sessions.REQUEST_GAP, preview['request'])
+                self.assertNotIn('Do not edit files.', preview['request'])
+
     def test_skills_use_three_distinct_unattached_requests_from_the_active_history(self):
         message = user('attachment', 'Run tests')
         message['content'].append({'fileData': {'fileUri': 'file:///synthetic'}})
