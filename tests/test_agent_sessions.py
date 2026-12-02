@@ -3,6 +3,7 @@ import json
 import os
 from pathlib import Path
 import sqlite3
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -377,6 +378,32 @@ class AgentSessionTests(unittest.TestCase):
             self.assertEqual(workbench.mutate('session-launch', {**ref, 'target': 'codex', 'stamp': preview['stamp'],
                                                                  'root': 'ignored'}), {'launched': True})
             launcher.assert_called_once_with({key: value for key, value in preview.items() if key != 'skills'}, 'codex')
+
+    def test_read_only_handoff_requires_recheck_when_git_summary_matches(self):
+        def git(*args):
+            subprocess.run(['git', *args], cwd=self.project, check=True, capture_output=True)
+
+        git('init', '-b', 'main')
+        fixture = self.project / 'sample.csv'
+        fixture.write_bytes(b'id\nA17\n')
+        git('add', '--', 'sample.csv')
+        git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
+            'commit', '--no-gpg-sign', '-m', 'Fixture')
+        fixture.write_bytes(b'id\nA17\nB17\n')
+        _, before, _ = sessions.git_details(self.project)
+        fixture.write_bytes(b'id\nA17\nA17\n')
+        _, after, _ = sessions.git_details(self.project)
+        self.assertEqual(before, after)
+        self.assertEqual(after['changes'], 1)
+
+        card = {'title': 'Read-only duplicate check', 'directory': str(self.project)}
+        report = 'Previous review found no duplicate ID.'
+        preview = sessions.preview_packet('opencode', card, 'Check sample.csv again; do not edit.', report, after, [])
+        instruction, payload = preview['packet'].splitlines()
+        self.assertIn('Recheck current files before relying on old results, even if Git status matches.', instruction)
+        self.assertEqual(json.loads(payload)['source_agent_report_unverified'], report)
+        self.assertNotIn('A17', preview['packet'])
+        self.assertLessEqual(preview['bytes'], h.PROMPT_LIMIT)
 
     def test_review_notes_are_optional_transient_and_bound_to_launch_stamp(self):
         self.opencode_store()

@@ -1,5 +1,17 @@
 # 交接验收
 
+<a id="read-only-review-recheck"></a>
+
+## Git 状态没变，也要复核旧审查 / Recheck past reviews
+
+在临时仓库里，样例文件先被编辑为两个不同的 ID，随后再次编辑为两个相同的 ID。两次交接读取到的分支、HEAD、改动数量和文件列表相同。回归测试确认：旧报告仍标记为未核实，接手方收到复核当前文件的提示，即使任务仅要求只读审查。无需额外操作，也不把文件内容放进交接包。
+
+An already-modified file can change again without changing the Git summary. This check exercises the packet, not an agent's response. The packet does not hash the worktree, verify the historical result, or grant the recipient any permissions.
+
+~~~powershell
+python -m unittest discover -s tests -p test_agent_sessions.py -k test_read_only_handoff_requires_recheck_when_git_summary_matches
+~~~
+
 <a id="codex-opencode-round-trip"></a>
 
 ## Codex 与 OpenCode 双向接手
