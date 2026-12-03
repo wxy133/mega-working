@@ -2,7 +2,7 @@
 
 **Switch coding agents without starting over.** Drag a session onto another agent, review the short handoff, and open a fresh session in the same local folder. If the chat has grown too long, hand it back to the same agent.
 
-[Try the live demo](https://wxy133.github.io/mega-working/?lang=en) · [Windows download](https://github.com/wxy133/mega-working/releases/download/v0.3.10/megaworking-windows-x64.zip) · [Team pilot](docs/team-pilot.md#en) · [Help test an agent](https://github.com/wxy133/mega-working/issues/1) · [简体中文](README.md)
+[Try the live demo](https://wxy133.github.io/mega-working/?lang=en) · [Windows download](https://github.com/wxy133/mega-working/releases/download/v0.3.11/megaworking-windows-x64.zip) · [Team pilot](docs/team-pilot.md#en) · [Help test an agent](https://github.com/wxy133/mega-working/issues/1) · [简体中文](README.md)
 
 ![Drag a demo session from Codex to OpenCode and confirm the handoff](assets/galaxy-demo.gif)
 
@@ -10,7 +10,7 @@
 
 ## Try it
 
-**Windows x64:** [Download the v0.3.10 portable ZIP](https://github.com/wxy133/mega-working/releases/download/v0.3.10/megaworking-windows-x64.zip), extract all files, and double-click `megaworking.cmd`. No separate Python or Git install is needed. Your target agent must be installed and ready to use. If Codex is already installed as a Windows app and no Codex CLI is on PATH, megaworking looks for the CLI bundled with the registered app. [Release notes and checksum](https://github.com/wxy133/mega-working/releases/tag/v0.3.10) · [All releases](https://github.com/wxy133/mega-working/releases)
+**Windows x64:** [Download the v0.3.11 portable ZIP](https://github.com/wxy133/mega-working/releases/download/v0.3.11/megaworking-windows-x64.zip), extract all files, and double-click `megaworking.cmd`. No separate Python or Git install is needed. Your target agent must be installed and ready to use. If Codex is already installed as a Windows app and no Codex CLI is on PATH, megaworking looks for the CLI bundled with the registered app. [Release notes and checksum](https://github.com/wxy133/mega-working/releases/tag/v0.3.11) · [All releases](https://github.com/wxy133/mega-working/releases)
 
 **No desktop app needed?** The optional [paid session handoff Skill on Agensi](https://www.agensi.io/skills/megaworking-handoff-coding-agent-checkpoints) writes a short checkpoint to copy into a new chat. It neither reads local history nor launches agents. The local star map is free and doesn't require the Skill.
 
